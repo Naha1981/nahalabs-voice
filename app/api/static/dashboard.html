@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NahaLabs Voice</title>
+<style>
+  :root { --ink:#12181f; --muted:#5c6a78; --line:#e3e8ee; --bg:#f7f9fb; --card:#fff;
+          --accent:#0f6b52; --accent-soft:#e6f2ee; --warn:#8a5a00; --warn-bg:#fdf3dd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         color:var(--ink); background:var(--bg); }
+  .app { display:flex; min-height:100vh; }
+  nav { width:232px; background:var(--card); border-right:1px solid var(--line); padding:20px 14px; }
+  nav h1 { font-size:15px; margin:0 0 4px; letter-spacing:.2px; }
+  nav .sub { font-size:12px; color:var(--muted); margin-bottom:18px; }
+  nav button { display:block; width:100%; text-align:left; border:0; background:none; padding:9px 10px;
+               border-radius:8px; font:inherit; color:var(--ink); cursor:pointer; }
+  nav button:hover { background:var(--bg); }
+  nav button[aria-current="true"] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  nav button:disabled { color:#a8b3bf; cursor:not-allowed; }
+  main { flex:1; padding:26px 30px; max-width:1180px; }
+  header.top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:22px; }
+  h2 { font-size:20px; margin:0; }
+  .org { font-size:13px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .card .value { font-size:26px; font-weight:600; margin-top:6px; }
+  .banner { background:var(--warn-bg); color:var(--warn); border:1px solid #f0dca8; padding:10px 14px;
+            border-radius:10px; font-size:13px; margin-bottom:18px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line);
+          border-radius:12px; overflow:hidden; }
+  th,td { text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+  tr:last-child td { border-bottom:0; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; background:var(--accent-soft);
+          color:var(--accent); }
+  .pill.mock { background:var(--warn-bg); color:var(--warn); }
+  .empty { color:var(--muted); font-size:14px; padding:22px; text-align:center; }
+  .msg { border-left:3px solid var(--line); padding:10px 14px; margin:10px 0; background:var(--card);
+         border-radius:0 10px 10px 0; }
+  .msg.out { border-left-color:var(--accent); }
+  .msg .meta { font-size:12px; color:var(--muted); margin-bottom:4px; }
+  audio { width:100%; margin-top:8px; }
+  main button { border:1px solid var(--line); background:var(--card); padding:5px 12px; border-radius:8px;
+                font:inherit; font-size:13px; color:var(--accent); cursor:pointer; }
+  main button:hover { background:var(--accent-soft); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <h1>NahaLabs Voice</h1>
+    <div class="sub" id="orgname">loading...</div>
+    <button data-screen="dashboard" aria-current="true">Dashboard</button>
+    <button data-screen="conversations">Conversations</button>
+    <button data-screen="customers">Customers</button>
+    <button disabled>Leads (next)</button>
+    <button disabled>Bookings (next)</button>
+    <button disabled>AI Agent Studio (next)</button>
+    <button disabled>Business Knowledge (next)</button>
+    <button disabled>Voice Settings (next)</button>
+    <button disabled>WhatsApp Integration (next)</button>
+    <button disabled>Analytics (next)</button>
+    <button disabled>Usage and Billing (next)</button>
+    <button disabled>Team Members (next)</button>
+    <button disabled>Settings (next)</button>
+  </nav>
+  <main>
+    <header class="top">
+      <h2 id="title">Dashboard</h2>
+      <span class="org" id="status"></span>
+    </header>
+    <div id="banner"></div>
+    <div id="view"></div>
+  </main>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const ORG = params.get("org") || localStorage.getItem("nl_org") || "";
+if (ORG) localStorage.setItem("nl_org", ORG);
+const H = { "X-Org-Id": ORG };
+
+async function api(path) {
+  const r = await fetch(path, { headers: H });
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json();
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function metric(label, value) {
+  return `<div class="card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div></div>`;
+}
+
+async function dashboard() {
+  const m = await api(`/api/dashboard/metrics?org_id=${encodeURIComponent(ORG)}`);
+  return `<div class="grid">
+    ${metric("Conversations", m.conversations)}
+    ${metric("Voice messages", m.voice_messages)}
+    ${metric("Text messages", m.text_messages)}
+    ${metric("Customers", m.customers)}
+    ${metric("Handed to a human", m.handovers)}
+    ${metric("Delivered", m.delivered)}
+    ${metric("Failed", m.failed)}
+  </div>
+  <p class="org" style="margin-top:16px">Figures come from this workspace only. Nothing is seeded
+  unless the demo seed script was run, and a seeded workspace is marked as demo.</p>`;
+}
+
+async function conversations() {
+  const d = await api(`/api/conversations?org_id=${encodeURIComponent(ORG)}`);
+  if (!d.conversations.length) return `<div class="card empty">No conversations yet.</div>`;
+  const rows = d.conversations.map(c => `<tr>
+      <td>${esc(c.id.slice(0,8))}</td>
+      <td><span class="pill">${esc(c.status)}</span></td>
+      <td>${esc(c.language)}</td>
+      <td>${esc(c.last_message_at || "no messages")}</td>
+      <td><button onclick="openConversation('${esc(c.id)}')">Open</button></td>
+    </tr>`).join("");
+  return `<table><thead><tr><th>Conversation</th><th>Status</th><th>Language</th><th>Last message</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table><div id="detail"></div>`;
+}
+
+async function openConversation(id) {
+  const box = document.getElementById("detail");
+  box.innerHTML = `<div class="card empty">Loading...</div>`;
+  let d;
+  try { d = await api(`/api/conversations/${id}?org_id=${encodeURIComponent(ORG)}`); }
+  catch (e) { box.innerHTML = `<div class="card empty">Could not load: ${esc(e.message)}</div>`; return; }
+  const msgs = d.messages.map(m => `
+    <div class="msg ${m.direction === "outbound" ? "out" : ""}">
+      <div class="meta">${esc(m.direction)} · ${esc(m.kind)} · ${esc(m.created_at)}
+        ${m.is_mock ? '<span class="pill mock">mock text</span>' : ""}</div>
+      <div>${esc(m.body || m.transcript || "(audio only)")}</div>
+      ${m.transcript && m.body ? `<div class="meta">transcript: ${esc(m.transcript)}</div>` : ""}
+    </div>`).join("");
+  box.innerHTML =
+    `<h3 style="margin:22px 0 6px">Conversation ${esc(d.id.slice(0,8))}</h3>${msgs || '<div class="card empty">No messages.</div>'}`;
+}
+
+async function customers() {
+  const d = await api(`/api/customers?org_id=${encodeURIComponent(ORG)}`);
+  if (!d.customers.length) return `<div class="card empty">No customers yet.</div>`;
+  const rows = d.customers.map(c => `<tr><td>${esc(c.profile_name || "unnamed")}</td>
+     <td>${esc(c.wa_id)}</td><td>${esc(c.preferred_language)}</td><td>${esc(c.last_seen_at || "")}</td></tr>`).join("");
+  return `<table><thead><tr><th>Name</th><th>WhatsApp</th><th>Language</th><th>Last seen</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+const screens = { dashboard: ["Dashboard", dashboard], conversations: ["Conversations", conversations],
+                  customers: ["Customers", customers] };
+
+async function show(name) {
+  document.querySelectorAll("nav button[data-screen]").forEach(b =>
+    b.setAttribute("aria-current", String(b.dataset.screen === name)));
+  document.getElementById("title").textContent = screens[name][0];
+  const view = document.getElementById("view");
+  view.innerHTML = `<div class="card empty">Loading...</div>`;
+  try { view.innerHTML = await screens[name][1](); }
+  catch (e) { view.innerHTML = `<div class="card empty">Could not load: ${esc(e.message)}</div>`; }
+}
+
+document.querySelectorAll("nav button[data-screen]").forEach(b =>
+  b.addEventListener("click", () => show(b.dataset.screen)));
+
+(async () => {
+  if (!ORG) {
+    document.getElementById("view").innerHTML =
+      `<div class="card empty">Open this page with ?org=&lt;organisation id&gt;.</div>`;
+    return;
+  }
+  const [h, org] = await Promise.all([api("/healthz"), api(`/api/organization?org_id=${encodeURIComponent(ORG)}`)]);
+  document.getElementById("orgname").textContent =
+    org.is_demo ? `${org.name} · demo data` : org.name;
+  document.getElementById("status").textContent =
+    `ASR ${h.asr_provider} · TTS ${h.tts_provider} · LLM ${h.llm_provider}`;
+  document.getElementById("banner").innerHTML = h.llm_provider === "mock"
+    ? `<div class="banner">Reply text is coming from a mock language model. The speech recognition and the
+       Sesotho voice are real models. Mock output is never presented as Sesotho model output.</div>` : "";
+  show("dashboard");
+})();
+</script>
+</body>
+</html>
