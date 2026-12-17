@@ -1,11 +1,8 @@
-"""The dashboard endpoints serve real rows and refuse another tenant."""
-from fastapi.testclient import TestClient
+"""The dashboard endpoints serve real rows, and only to the signed-in tenant."""
+from sqlalchemy import select
 
-from app.api.main import app
 from app.db import session as dbsession
 from app.db.models import Conversation, ConversationMessage, Customer
-
-client = TestClient(app)
 
 
 def _seed(org_id):
@@ -21,33 +18,54 @@ def _seed(org_id):
         return convo.id
 
 
-def test_dashboard_page_is_served(app_env):
-    page = client.get("/dashboard")
+def test_dashboard_page_is_public(app_env):
+    from fastapi.testclient import TestClient
+
+    from app.api.main import app
+
+    page = TestClient(app).get("/dashboard")
     assert page.status_code == 200
     assert "NahaLabs Voice" in page.text
 
 
-def test_metrics_and_lists_are_tenant_scoped(app_env):
+def test_endpoints_require_a_session(app_env):
+    from fastapi.testclient import TestClient
+
+    from app.api.main import app
+
+    client = TestClient(app)
+    assert client.get("/api/dashboard/metrics").status_code == 401
+    assert client.get("/api/customers").status_code == 401
+    assert client.get("/api/conversations").status_code == 401
+
+
+def test_metrics_and_lists_come_from_the_session_tenant(app_env, signed_in):
     org = app_env["org_id"]
-    _seed(org)
-    headers = {"X-Org-Id": org}
-    metrics = client.get("/api/dashboard/metrics", params={"org_id": org}, headers=headers).json()
+    convo_id = _seed(org)
+    metrics = signed_in.get("/api/dashboard/metrics").json()
     assert metrics["conversations"] == 1
     assert metrics["voice_messages"] == 1
-    assert metrics["demo_data"] is False
-    assert len(client.get("/api/customers", params={"org_id": org}, headers=headers).json()["customers"]) == 1
-    assert client.get("/api/conversations", params={"org_id": org}, headers=headers).json()["conversations"]
-    org_info = client.get("/api/organization", params={"org_id": org}, headers=headers).json()
-    assert org_info["name"] == "Diepkloof Salon"
+    assert metrics["knowledge_documents"] == 0
+    assert len(signed_in.get("/api/customers").json()["customers"]) == 1
+    assert signed_in.get("/api/conversations").json()["conversations"]
+    assert signed_in.get("/api/organization").json()["name"] == "Diepkloof Salon"
+    assert signed_in.get(f"/api/conversations/{convo_id}").json()["messages"][0]["transcript"] == "Le butsoe neng?"
 
 
-def test_other_tenant_sees_nothing(app_env):
-    org, other = app_env["org_id"], app_env["other_org_id"]
-    convo_id = _seed(org)
-    headers = {"X-Org-Id": other}
-    assert client.get("/api/customers", params={"org_id": other}, headers=headers).json()["customers"] == []
-    assert client.get("/api/conversations", params={"org_id": other}, headers=headers).json()["conversations"] == []
-    # A tenant asking for another tenant's id is refused outright.
-    assert client.get("/api/dashboard/metrics", params={"org_id": org}, headers=headers).status_code == 403
-    assert client.get(f"/api/conversations/{convo_id}", params={"org_id": other},
-                      headers=headers).status_code == 404
+def test_another_tenant_is_invisible(app_env, signed_in):
+    from app.db import session as ds
+    from app.db.models import Organization, User
+    from app.auth.passwords import hash_password
+    from fastapi.testclient import TestClient
+    from app.api.main import app
+
+    with ds.session_scope() as db:
+        db.add(User(org_id=app_env["other_org_id"], email="other@example.test", role="owner",
+                    password_hash=hash_password("another-good-password")))
+    _seed(app_env["org_id"])
+    other = TestClient(app)
+    assert other.post("/api/auth/login", json={"email": "other@example.test",
+                                               "password": "another-good-password"}).status_code == 200
+    assert other.get("/api/customers").json()["customers"] == []
+    assert other.get("/api/conversations").json()["conversations"] == []
+    assert other.get("/api/dashboard/metrics").json()["conversations"] == 0

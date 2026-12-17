@@ -10,6 +10,7 @@ transcribes it, understands it, answers in Sesotho and sends spoken Sesotho back
 | Speech to text | `dsfsi-anv/whisper-small-anv-sot` | Apache-2.0 | CPU, ~1.3x realtime on one core |
 | Text to speech | `UBC-NLP/Simba-TTS-sot` | CC BY 4.0 | CPU, ~0.4x realtime on one core |
 | Language model | **mock** until a provider is chosen | - | - |
+| Retrieval | BM25 over the business's own hours, services, answers and documents | in-house | milliseconds |
 
 Measured on real NCHLT Sesotho recordings (cc-by-4.0): mean WER 0.20 over 6 clips.
 Round trip (generate speech, transcribe it back): WER 0.37.
@@ -18,6 +19,32 @@ The mock providers are labelled everywhere: `is_mock=True` on the result, `mock-
 provider name, a warning line in the turn summary, `is_mock` on the stored message, and the
 `MOCK PROVIDER - NOT REAL SESOTHO MODEL OUTPUT` banner. No mock output is ever presented as
 model output.
+
+## Sign in
+
+Every API call needs a session. The tenant comes from the signed-in user, never from a header.
+
+```bash
+python scripts/seed_demo.py          # demo workspace, owner@demo.nahalabs.co.za / demo-salon-2026
+```
+
+`POST /api/auth/register` creates a business, its owner and a session in one step.
+`POST /api/auth/login` sets an HttpOnly, SameSite=Lax cookie; the token is stored only as a hash.
+Five failed attempts in fifteen minutes lock that email and IP for the window. Passwords are
+scrypt hashes. Writes also require a same-origin `Origin`, and roles are enforced on the server:
+a viewer can read but not change anything.
+
+## Business knowledge
+
+The agent answers from this business's own records and nothing else:
+
+- `business_hours`, `business_services`, `business_faqs` for structured facts;
+- `knowledge_documents` chunked into `knowledge_chunks` for policies and price lists;
+- `context.build(org_id, query)` assembles them, retrieval is scored per organisation;
+- every retrieval that feeds an answer is written to `retrieval_logs`, so an answer can be traced.
+
+Retrieval is lexical BM25 today: no embedding model, nothing leaves the machine. The interface is
+`build(db, org_id, query)`, so an embedding provider can replace the scoring without touching callers.
 
 ## Layout
 
@@ -53,9 +80,10 @@ WhatsApp message id, writes a job row and returns 200 immediately. All model wor
 
 ## Not done yet
 
-- Real language model (needs a provider choice and an account).
+- Real language model (needs a provider choice and an account). The interface is ready: set
+  `LLM_PROVIDER=openai-compatible` with `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
 - Dashboard screens and the remaining business tables: leads, bookings, knowledge base,
   agents, usage, subscriptions.
-- Authentication: the API currently takes the tenant from an `X-Org-Id` header, which must be
-  replaced with real sessions before a customer touches it.
+- Password reset, email verification, and team invitations.
+- Embedding-based retrieval for large knowledge bases.
 - No live Meta test number yet: the webhook is proven against a fake Graph transport.

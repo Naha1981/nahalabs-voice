@@ -7,9 +7,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import settings  # noqa: E402
 from app.db import session as dbsession  # noqa: E402
-from app.db.models import Base, BusinessProfile, Organization, WhatsAppAccount  # noqa: E402
+from app.auth.passwords import hash_password  # noqa: E402
+from app.db.models import Base, BusinessProfile, Organization, User, WhatsAppAccount  # noqa: E402
 
 TEST_SECRET = "test-app-secret"
+OWNER_EMAIL = "owner@example.test"
+OWNER_PASSWORD = "correct-horse-battery"
 TEST_VERIFY = "test-verify-token"
 PHONE_NUMBER_ID = "100000000000001"
 
@@ -40,9 +43,29 @@ def app_env(monkeypatch, tmp_path):
         db.add(BusinessProfile(org_id=org.id, display_name="Diepkloof Salon",
                                address="12 Chris Hani Road, Diepkloof",
                                opening_hours={"Mon-Fri": "08:00-17:00", "Sat-Sun": "closed"}))
+        db.add(User(org_id=org.id, email=OWNER_EMAIL, full_name="Owner",
+                    role="owner", password_hash=hash_password(OWNER_PASSWORD)))
         other = Organization(name="Other Business", slug="other-business")
         db.add(other)
         db.flush()
-        ids = {"org_id": org.id, "other_org_id": other.id, "tmp_path": tmp_path}
+        viewer = User(org_id=org.id, email="viewer@example.test", role="viewer",
+                      password_hash=hash_password(OWNER_PASSWORD))
+        db.add(viewer)
+        db.flush()
+        ids = {"org_id": org.id, "other_org_id": other.id, "tmp_path": tmp_path,
+               "viewer_email": viewer.email}
     # The seed session is committed and closed before the test runs.
     yield ids
+
+
+@pytest.fixture()
+def signed_in(app_env):
+    """A TestClient already carrying a valid session cookie for the seeded owner."""
+    from fastapi.testclient import TestClient
+
+    from app.api.main import app
+
+    client = TestClient(app)
+    resp = client.post("/api/auth/login", json={"email": OWNER_EMAIL, "password": OWNER_PASSWORD})
+    assert resp.status_code == 200, resp.text
+    return client

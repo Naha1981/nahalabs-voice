@@ -13,29 +13,27 @@ from app.audio import ffmpeg
 from app.config import settings
 from app.db import repo
 from app.db.models import (
-    AudioAsset, BusinessProfile, ConversationMessage, MessageDeliveryStatus,
+    AudioAsset, ConversationMessage, MessageDeliveryStatus, RetrievalLog,
     SpeechGenerationRecord, TranscriptionRecord, WhatsAppWebhookEvent, utcnow,
 )
+from app.knowledge import context as knowledge
 from app.pipeline.turn import DEFAULT_BUSINESS, run_turn
 
 log = logging.getLogger("nahalabs.worker")
 
 
-def _business_for(db: Session, org_id: str) -> dict:
-    profile = db.scalar(select(BusinessProfile).where(BusinessProfile.org_id == org_id))
-    if profile is None:
-        return DEFAULT_BUSINESS
-    hours = profile.opening_hours or {}
-    info = [f"Business: {profile.display_name or 'unnamed'}"]
-    if profile.description:
-        info.append(profile.description)
-    if profile.address:
-        info.append(f"Address: {profile.address}")
-    if profile.contact_phone:
-        info.append(f"Phone: {profile.contact_phone}")
-    if hours:
-        info.append("Opening hours: " + "; ".join(f"{k}: {v}" for k, v in hours.items()))
-    return {"business_name": profile.display_name or "the business", "business_info": "\n".join(info)}
+def _context_fn(db: Session, org_id: str, conversation_id: str):
+    """Answers come from this business's own knowledge, and every retrieval is logged."""
+
+    def build(query: str):
+        ctx = knowledge.build(db, org_id, query)
+        db.add(RetrievalLog(
+            org_id=org_id, conversation_id=conversation_id, query=query[:1000],
+            sources=ctx.sources, top_score=max([s.get("score", 0) for s in ctx.sources] or [0]),
+        ))
+        return ctx
+
+    return build
 
 
 def _save_asset(db: Session, org_id: str, conversation_id: str, purpose: str, path: Path,
@@ -60,7 +58,6 @@ def process_message(db: Session, payload: dict, client, asr=None, tts=None, llm=
 
     customer = repo.ensure_customer(db, org_id, payload["from_wa_id"], payload.get("profile_name", ""))
     conversation = repo.get_or_create_conversation(db, org_id, customer.id)
-    business = _business_for(db, org_id)
     workdir = settings.media_dir / org_id / conversation.id
     workdir.mkdir(parents=True, exist_ok=True)
 
@@ -76,7 +73,8 @@ def process_message(db: Session, payload: dict, client, asr=None, tts=None, llm=
             wa_message_id=payload["wa_message_id"], audio_asset_id=inbound_asset.id,
         ))
         db.flush()
-        result = run_turn(raw_path, business=business, workdir=workdir, asr=asr, tts=tts, llm=llm)
+        result = run_turn(raw_path, workdir=workdir, asr=asr, tts=tts, llm=llm,
+                          context_fn=_context_fn(db, org_id, conversation.id))
         db.add(TranscriptionRecord(
             org_id=org_id, audio_asset_id=inbound_asset.id, provider=result.asr.provider,
             model=result.asr.model, text=result.transcript, latency_s=result.asr.latency_s,
@@ -99,7 +97,8 @@ def process_message(db: Session, payload: dict, client, asr=None, tts=None, llm=
         conversation.last_message_at = utcnow()
         return {"turn_id": result.turn_id, "transcript": result.transcript,
                 "reply_text": result.reply_text, "outbound_id": outbound_id,
-                "uses_mock": result.uses_mock, "warnings": result.warnings}
+                "uses_mock": result.uses_mock, "warnings": result.warnings,
+                "sources": result.sources}
 
     if payload.get("kind") == "text":
         text = payload.get("text", "")
@@ -112,8 +111,9 @@ def process_message(db: Session, payload: dict, client, asr=None, tts=None, llm=
         from app.providers.registry import get_llm_provider
 
         llm = llm or get_llm_provider()
+        ctx = _context_fn(db, org_id, conversation.id)(text)
         reply = llm.complete([
-            {"role": "system", "content": SYSTEM_PROMPT_SOT.format(**business)},
+            {"role": "system", "content": SYSTEM_PROMPT_SOT.format(**ctx.as_prompt_dict())},
             {"role": "user", "content": text},
         ])
         outbound_id = client.send_text(payload["from_wa_id"], reply.text)

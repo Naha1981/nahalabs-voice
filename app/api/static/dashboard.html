@@ -6,13 +6,13 @@
 <title>NahaLabs Voice</title>
 <style>
   :root { --ink:#12181f; --muted:#5c6a78; --line:#e3e8ee; --bg:#f7f9fb; --card:#fff;
-          --accent:#0f6b52; --accent-soft:#e6f2ee; --warn:#8a5a00; --warn-bg:#fdf3dd; }
+          --accent:#0f6b52; --accent-soft:#e6f2ee; --warn:#8a5a00; --warn-bg:#fdf3dd; --danger:#a12d2d; }
   * { box-sizing:border-box; }
   body { margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
          color:var(--ink); background:var(--bg); }
   .app { display:flex; min-height:100vh; }
-  nav { width:232px; background:var(--card); border-right:1px solid var(--line); padding:20px 14px; }
-  nav h1 { font-size:15px; margin:0 0 4px; letter-spacing:.2px; }
+  nav { width:236px; background:var(--card); border-right:1px solid var(--line); padding:20px 14px; }
+  nav h1 { font-size:15px; margin:0 0 4px; }
   nav .sub { font-size:12px; color:var(--muted); margin-bottom:18px; }
   nav button { display:block; width:100%; text-align:left; border:0; background:none; padding:9px 10px;
                border-radius:8px; font:inherit; color:var(--ink); cursor:pointer; }
@@ -20,8 +20,9 @@
   nav button[aria-current="true"] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
   nav button:disabled { color:#a8b3bf; cursor:not-allowed; }
   main { flex:1; padding:26px 30px; max-width:1180px; }
-  header.top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:22px; }
+  header.top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:20px; gap:16px; }
   h2 { font-size:20px; margin:0; }
+  h3 { font-size:15px; margin:26px 0 8px; }
   .org { font-size:13px; color:var(--muted); }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
@@ -31,153 +32,348 @@
             border-radius:10px; font-size:13px; margin-bottom:18px; }
   table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line);
           border-radius:12px; overflow:hidden; }
-  th,td { text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); font-size:14px; }
+  th,td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); font-size:14px; vertical-align:top; }
   th { font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
   tr:last-child td { border-bottom:0; }
-  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; background:var(--accent-soft);
-          color:var(--accent); }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; background:var(--accent-soft); color:var(--accent); }
   .pill.mock { background:var(--warn-bg); color:var(--warn); }
   .empty { color:var(--muted); font-size:14px; padding:22px; text-align:center; }
   .msg { border-left:3px solid var(--line); padding:10px 14px; margin:10px 0; background:var(--card);
          border-radius:0 10px 10px 0; }
   .msg.out { border-left-color:var(--accent); }
   .msg .meta { font-size:12px; color:var(--muted); margin-bottom:4px; }
-  audio { width:100%; margin-top:8px; }
-  main button { border:1px solid var(--line); background:var(--card); padding:5px 12px; border-radius:8px;
-                font:inherit; font-size:13px; color:var(--accent); cursor:pointer; }
-  main button:hover { background:var(--accent-soft); }
+  button.act { border:1px solid var(--line); background:var(--card); padding:5px 12px; border-radius:8px;
+               font:inherit; font-size:13px; color:var(--accent); cursor:pointer; }
+  button.act:hover { background:var(--accent-soft); }
+  button.primary { background:var(--accent); color:#fff; border:1px solid var(--accent); padding:9px 16px;
+                   border-radius:9px; font:inherit; cursor:pointer; }
+  input, textarea, select { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px;
+                            font:inherit; background:var(--card); }
+  textarea { min-height:90px; resize:vertical; }
+  label { display:block; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin:12px 0 5px; }
+  form { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:10px 0; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .auth { max-width:400px; margin:9vh auto; padding:26px; background:var(--card); border:1px solid var(--line);
+          border-radius:14px; }
+  .auth h1 { font-size:19px; margin:0 0 6px; }
+  .auth p { color:var(--muted); font-size:13px; margin:0 0 6px; }
+  .err { color:var(--danger); font-size:13px; margin-top:10px; min-height:18px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; }
 </style>
 </head>
 <body>
-<div class="app">
-  <nav>
-    <h1>NahaLabs Voice</h1>
-    <div class="sub" id="orgname">loading...</div>
-    <button data-screen="dashboard" aria-current="true">Dashboard</button>
-    <button data-screen="conversations">Conversations</button>
-    <button data-screen="customers">Customers</button>
-    <button disabled>Leads (next)</button>
-    <button disabled>Bookings (next)</button>
-    <button disabled>AI Agent Studio (next)</button>
-    <button disabled>Business Knowledge (next)</button>
-    <button disabled>Voice Settings (next)</button>
-    <button disabled>WhatsApp Integration (next)</button>
-    <button disabled>Analytics (next)</button>
-    <button disabled>Usage and Billing (next)</button>
-    <button disabled>Team Members (next)</button>
-    <button disabled>Settings (next)</button>
-  </nav>
-  <main>
-    <header class="top">
-      <h2 id="title">Dashboard</h2>
-      <span class="org" id="status"></span>
-    </header>
-    <div id="banner"></div>
-    <div id="view"></div>
-  </main>
-</div>
+<div id="root"></div>
 <script>
-const params = new URLSearchParams(location.search);
-const ORG = params.get("org") || localStorage.getItem("nl_org") || "";
-if (ORG) localStorage.setItem("nl_org", ORG);
-const H = { "X-Org-Id": ORG };
+const root = document.getElementById("root");
+let ORG = null;
 
-async function api(path) {
-  const r = await fetch(path, { headers: H });
+async function api(path, options = {}) {
+  const opts = { credentials: "same-origin", ...options };
+  if (opts.body && typeof opts.body !== "string") {
+    opts.headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+    opts.body = JSON.stringify(opts.body);
+    opts.method = opts.method || "POST";
+  }
+  const r = await fetch(path, opts);
+  if (r.status === 401) { renderAuth(); throw new Error("not signed in"); }
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
-  return r.json();
+  return r.status === 204 ? {} : r.json();
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-function metric(label, value) {
-  return `<div class="card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div></div>`;
+function renderAuth(mode = "login") {
+  root.innerHTML = `<div class="auth">
+    <h1>NahaLabs Voice</h1>
+    <p>Your business can speak your customer's language.</p>
+    <div id="autherr" class="err"></div>
+    <form id="authform">
+      <label>Email</label><input name="email" type="email" autocomplete="username" required />
+      <label>Password</label><input name="password" type="password" autocomplete="current-password" required />
+      <div id="bizfields" style="display:${mode === "register" ? "block" : "none"}">
+        <label>Your name</label><input name="full_name" />
+        <label>Business name</label><input name="business_name" />
+      </div>
+      <div style="margin-top:16px"><button class="primary" type="submit">
+        ${mode === "register" ? "Create the workspace" : "Sign in"}</button></div>
+    </form>
+    <p class="hint">
+      ${mode === "register"
+        ? 'Already have a workspace? <a href="#" id="switch">Sign in</a>'
+        : 'New here? <a href="#" id="switch">Create a workspace</a>'}
+      · Passwords must be at least 10 characters.
+    </p>
+  </div>`;
+  document.getElementById("switch").onclick = (e) => { e.preventDefault(); renderAuth(mode === "register" ? "login" : "register"); };
+  document.getElementById("authform").onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target).entries());
+    const path = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+    try {
+      await api(path, { body: data });
+      location.reload();
+    } catch (err) {
+      document.getElementById("autherr").textContent = String(err.message).replace(/^4\d\d /, "");
+    }
+  };
 }
 
+function shell(orgName, isDemo) {
+  root.innerHTML = `<div class="app">
+    <nav>
+      <h1>NahaLabs Voice</h1>
+      <div class="sub">${esc(orgName)}${isDemo ? " · demo data" : ""}</div>
+      <button data-screen="dashboard" aria-current="true">Dashboard</button>
+      <button data-screen="conversations">Conversations</button>
+      <button data-screen="customers">Customers</button>
+      <button data-screen="knowledge">Business Knowledge</button>
+      <button disabled>Leads (next)</button>
+      <button disabled>Bookings (next)</button>
+      <button disabled>AI Agent Studio (next)</button>
+      <button disabled>Voice Settings (next)</button>
+      <button disabled>WhatsApp Integration (next)</button>
+      <button disabled>Analytics (next)</button>
+      <button disabled>Usage and Billing (next)</button>
+      <button disabled>Team Members (next)</button>
+      <button disabled>Settings (next)</button>
+      <div style="margin-top:18px"><button class="act" id="signout">Sign out</button></div>
+    </nav>
+    <main>
+      <header class="top"><h2 id="title">Dashboard</h2><span class="org" id="status"></span></header>
+      <div id="banner"></div>
+      <div id="view"></div>
+    </main>
+  </div>`;
+  document.getElementById("signout").onclick = async () => {
+    await api("/api/auth/logout", { method: "POST" });
+    renderAuth();
+  };
+  document.querySelectorAll("nav button[data-screen]").forEach(b =>
+    b.addEventListener("click", () => show(b.dataset.screen)));
+}
+
+const metric = (label, value) =>
+  `<div class="card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div></div>`;
+
 async function dashboard() {
-  const m = await api(`/api/dashboard/metrics?org_id=${encodeURIComponent(ORG)}`);
+  const m = await api("/api/dashboard/metrics");
   return `<div class="grid">
     ${metric("Conversations", m.conversations)}
     ${metric("Voice messages", m.voice_messages)}
     ${metric("Text messages", m.text_messages)}
     ${metric("Customers", m.customers)}
     ${metric("Handed to a human", m.handovers)}
+    ${metric("Knowledge documents", m.knowledge_documents)}
     ${metric("Delivered", m.delivered)}
     ${metric("Failed", m.failed)}
   </div>
-  <p class="org" style="margin-top:16px">Figures come from this workspace only. Nothing is seeded
-  unless the demo seed script was run, and a seeded workspace is marked as demo.</p>`;
+  <p class="org" style="margin-top:16px">Every figure comes from this workspace's own records.
+  Nothing is estimated or filled in.</p>`;
 }
 
 async function conversations() {
-  const d = await api(`/api/conversations?org_id=${encodeURIComponent(ORG)}`);
+  const d = await api("/api/conversations");
   if (!d.conversations.length) return `<div class="card empty">No conversations yet.</div>`;
-  const rows = d.conversations.map(c => `<tr>
-      <td>${esc(c.id.slice(0,8))}</td>
-      <td><span class="pill">${esc(c.status)}</span></td>
-      <td>${esc(c.language)}</td>
-      <td>${esc(c.last_message_at || "no messages")}</td>
-      <td><button onclick="openConversation('${esc(c.id)}')">Open</button></td>
-    </tr>`).join("");
   return `<table><thead><tr><th>Conversation</th><th>Status</th><th>Language</th><th>Last message</th><th></th></tr></thead>
-    <tbody>${rows}</tbody></table><div id="detail"></div>`;
+    <tbody>${d.conversations.map(c => `<tr>
+      <td>${esc(c.id.slice(0,8))}</td><td><span class="pill">${esc(c.status)}</span></td>
+      <td>${esc(c.language)}</td><td>${esc(c.last_message_at || "no messages")}</td>
+      <td><button class="act" onclick="openConversation('${esc(c.id)}')">Open</button></td></tr>`).join("")}
+    </tbody></table><div id="detail"></div>`;
 }
 
 async function openConversation(id) {
   const box = document.getElementById("detail");
   box.innerHTML = `<div class="card empty">Loading...</div>`;
   let d;
-  try { d = await api(`/api/conversations/${id}?org_id=${encodeURIComponent(ORG)}`); }
+  try { d = await api(`/api/conversations/${id}`); }
   catch (e) { box.innerHTML = `<div class="card empty">Could not load: ${esc(e.message)}</div>`; return; }
-  const msgs = d.messages.map(m => `
+  box.innerHTML = `<h3>Conversation ${esc(d.id.slice(0,8))}</h3>` + (d.messages.map(m => `
     <div class="msg ${m.direction === "outbound" ? "out" : ""}">
       <div class="meta">${esc(m.direction)} · ${esc(m.kind)} · ${esc(m.created_at)}
         ${m.is_mock ? '<span class="pill mock">mock text</span>' : ""}</div>
       <div>${esc(m.body || m.transcript || "(audio only)")}</div>
       ${m.transcript && m.body ? `<div class="meta">transcript: ${esc(m.transcript)}</div>` : ""}
-    </div>`).join("");
-  box.innerHTML =
-    `<h3 style="margin:22px 0 6px">Conversation ${esc(d.id.slice(0,8))}</h3>${msgs || '<div class="card empty">No messages.</div>'}`;
+    </div>`).join("") || '<div class="card empty">No messages.</div>');
 }
 
 async function customers() {
-  const d = await api(`/api/customers?org_id=${encodeURIComponent(ORG)}`);
+  const d = await api("/api/customers");
   if (!d.customers.length) return `<div class="card empty">No customers yet.</div>`;
-  const rows = d.customers.map(c => `<tr><td>${esc(c.profile_name || "unnamed")}</td>
-     <td>${esc(c.wa_id)}</td><td>${esc(c.preferred_language)}</td><td>${esc(c.last_seen_at || "")}</td></tr>`).join("");
   return `<table><thead><tr><th>Name</th><th>WhatsApp</th><th>Language</th><th>Last seen</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
+    <tbody>${d.customers.map(c => `<tr><td>${esc(c.profile_name || "unnamed")}</td>
+      <td>${esc(c.wa_id)}</td><td>${esc(c.preferred_language)}</td>
+      <td>${esc(c.last_seen_at || "")}</td></tr>`).join("")}</tbody></table>`;
 }
 
-const screens = { dashboard: ["Dashboard", dashboard], conversations: ["Conversations", conversations],
-                  customers: ["Customers", customers] };
+async function knowledge() {
+  const [profile, hours, services, faqs, docs] = await Promise.all([
+    api("/api/business/profile"), api("/api/business/hours"), api("/api/business/services"),
+    api("/api/business/faqs"), api("/api/knowledge/documents")]);
+  const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  const hourRows = days.map((day, i) => {
+    const row = hours.hours.find(h => h.weekday === i) || { opens_at: "", closes_at: "", is_closed: false };
+    return `<tr><td>${day}</td>
+      <td><input name="open_${i}" value="${esc(row.opens_at)}" placeholder="08:00" style="max-width:110px" /></td>
+      <td><input name="close_${i}" value="${esc(row.closes_at)}" placeholder="17:00" style="max-width:110px" /></td>
+      <td><input type="checkbox" name="closed_${i}" ${row.is_closed ? "checked" : ""} style="width:auto" /></td></tr>`;
+  }).join("");
+  return `
+  <h3>Business details</h3>
+  <form id="profileform">
+    <div class="row"><div><label>Business name</label><input name="display_name" value="${esc(profile.display_name)}" /></div>
+    <div><label>Phone</label><input name="contact_phone" value="${esc(profile.contact_phone)}" /></div></div>
+    <label>Address</label><input name="address" value="${esc(profile.address)}" />
+    <label>Description</label><textarea name="description">${esc(profile.description)}</textarea>
+    <div style="margin-top:12px"><button class="primary" type="submit">Save details</button></div>
+  </form>
+
+  <h3>Opening hours</h3>
+  <form id="hoursform">
+    <table><thead><tr><th>Day</th><th>Opens</th><th>Closes</th><th>Closed</th></tr></thead>
+    <tbody>${hourRows}</tbody></table>
+    <div style="margin-top:12px"><button class="primary" type="submit">Save hours</button></div>
+  </form>
+
+  <h3>Services and prices</h3>
+  ${services.services.length ? `<table><thead><tr><th>Service</th><th>Price</th><th>Minutes</th></tr></thead>
+    <tbody>${services.services.map(s => `<tr><td>${esc(s.name)}</td>
+      <td>${s.price_cents == null ? "on request" : "R" + (s.price_cents / 100).toFixed(2)}</td>
+      <td>${esc(s.duration_minutes ?? "")}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="card empty">No services yet. The agent will not quote a price until one is added.</div>`}
+  <form id="serviceform">
+    <div class="row"><div><label>Service</label><input name="name" placeholder="Haircut" /></div>
+    <div><label>Price in rand</label><input name="price" type="number" min="0" step="0.01" placeholder="120" /></div></div>
+    <label>Description</label><input name="description" placeholder="wash, cut and dry" />
+    <div style="margin-top:12px"><button class="primary" type="submit">Add service</button></div>
+  </form>
+
+  <h3>Questions customers ask</h3>
+  ${faqs.faqs.length ? `<table><thead><tr><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>${faqs.faqs.map(f => `<tr><td>${esc(f.question)}</td><td>${esc(f.answer)}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="card empty">No answers saved yet.</div>`}
+  <form id="faqform">
+    <label>Question</label><input name="question" placeholder="Do you take card?" />
+    <label>Answer</label><textarea name="answer" placeholder="Yes, card and cash."></textarea>
+    <div style="margin-top:12px"><button class="primary" type="submit">Add answer</button></div>
+  </form>
+
+  <h3>Documents</h3>
+  ${docs.documents.length ? `<table><thead><tr><th>Title</th><th>Parts</th><th>Added</th></tr></thead>
+    <tbody>${docs.documents.map(d => `<tr><td>${esc(d.title)}</td><td>${esc(d.chunk_count)}</td>
+      <td>${esc(d.created_at.slice(0, 19))}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="card empty">No documents yet.</div>`}
+  <form id="docform">
+    <label>Title</label><input name="title" placeholder="Salon policies" />
+    <label>Text</label><textarea name="content" placeholder="Paste the policy, price list or anything the agent should know."></textarea>
+    <div style="margin-top:12px"><button class="primary" type="submit">Add document</button></div>
+  </form>
+
+  <h3>Test what the agent would find</h3>
+  <form id="searchform">
+    <label>Ask the knowledge base</label><input name="q" placeholder="How much are braids?" />
+    <div style="margin-top:12px"><button class="primary" type="submit">Search</button></div>
+  </form>
+  <div id="searchout"></div>`;
+}
+
+async function wireKnowledge() {
+  const p = document.getElementById("profileform");
+  p.onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(p).entries());
+    await api("/api/business/profile", { method: "PUT", body: data });
+    flash("Business details saved.");
+  };
+  const h = document.getElementById("hoursform");
+  h.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(h);
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      days.push({ weekday: i, opens_at: fd.get(`open_${i}`) || "", closes_at: fd.get(`close_${i}`) || "",
+                  is_closed: fd.get(`closed_${i}`) === "on" });
+    }
+    await api("/api/business/hours", { method: "PUT", body: days });
+    flash("Opening hours saved.");
+  };
+  const s = document.getElementById("serviceform");
+  s.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(s).entries());
+    await api("/api/business/services", { body: {
+      name: fd.name, description: fd.description || "",
+      price_cents: fd.price ? Math.round(parseFloat(fd.price) * 100) : null } });
+    show("knowledge");
+  };
+  const f = document.getElementById("faqform");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(f).entries());
+    await api("/api/business/faqs", { body: { question: fd.question, answer: fd.answer } });
+    show("knowledge");
+  };
+  const d = document.getElementById("docform");
+  d.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(d).entries());
+    await api("/api/knowledge/documents", { body: { title: fd.title, kind: "text", content: fd.content } });
+    show("knowledge");
+  };
+  const q = document.getElementById("searchform");
+  q.onsubmit = async (e) => {
+    e.preventDefault();
+    const term = new FormData(q).get("q");
+    const out = document.getElementById("searchout");
+    out.innerHTML = `<div class="card empty">Searching...</div>`;
+    const r = await api(`/api/knowledge/search?q=${encodeURIComponent(term)}`);
+    out.innerHTML = r.hits.length || r.hours
+      ? `<table><thead><tr><th>Where</th><th>What the agent would use</th></tr></thead><tbody>
+          ${r.hours ? `<tr><td>hours</td><td>${esc(r.hours)}</td></tr>` : ""}
+          ${r.hits.map(x => `<tr><td>${esc(x.type)}</td><td>${esc(x.label)} <span class="org">score ${esc(x.score)}</span></td></tr>`).join("")}
+        </tbody></table>`
+      : `<div class="card empty">Nothing in this workspace matches that question.</div>`;
+  };
+}
+
+function flash(message) {
+  const el = document.getElementById("banner");
+  const previous = el.innerHTML;
+  el.innerHTML = `<div class="banner" style="background:var(--accent-soft);color:var(--accent);border-color:#bfe0d4">${esc(message)}</div>`;
+  setTimeout(() => { el.innerHTML = previous; }, 2500);
+}
+
+const screens = {
+  dashboard: ["Dashboard", dashboard, null],
+  conversations: ["Conversations", conversations, null],
+  customers: ["Customers", customers, null],
+  knowledge: ["Business Knowledge", knowledge, wireKnowledge],
+};
 
 async function show(name) {
   document.querySelectorAll("nav button[data-screen]").forEach(b =>
     b.setAttribute("aria-current", String(b.dataset.screen === name)));
-  document.getElementById("title").textContent = screens[name][0];
+  const [title, fn, wire] = screens[name];
+  document.getElementById("title").textContent = title;
   const view = document.getElementById("view");
   view.innerHTML = `<div class="card empty">Loading...</div>`;
-  try { view.innerHTML = await screens[name][1](); }
-  catch (e) { view.innerHTML = `<div class="card empty">Could not load: ${esc(e.message)}</div>`; }
+  try {
+    view.innerHTML = await fn();
+    if (wire) await wire();
+  } catch (e) { view.innerHTML = `<div class="card empty">Could not load: ${esc(e.message)}</div>`; }
 }
 
-document.querySelectorAll("nav button[data-screen]").forEach(b =>
-  b.addEventListener("click", () => show(b.dataset.screen)));
-
 (async () => {
-  if (!ORG) {
-    document.getElementById("view").innerHTML =
-      `<div class="card empty">Open this page with ?org=&lt;organisation id&gt;.</div>`;
-    return;
+  let me;
+  try { me = await api("/api/auth/me"); } catch (e) { return; }
+  ORG = me.organisation;
+  shell(ORG.name, ORG.is_demo);
+  const h = await api("/healthz");
+  document.getElementById("status").textContent = `ASR ${h.asr_provider} · TTS ${h.tts_provider} · LLM ${h.llm_provider}`;
+  if (h.llm_provider === "mock") {
+    document.getElementById("banner").innerHTML =
+      `<div class="banner">Reply text is coming from a mock language model. The speech recognition and the
+       Sesotho voice are real models. Mock output is never presented as Sesotho model output.</div>`;
   }
-  const [h, org] = await Promise.all([api("/healthz"), api(`/api/organization?org_id=${encodeURIComponent(ORG)}`)]);
-  document.getElementById("orgname").textContent =
-    org.is_demo ? `${org.name} · demo data` : org.name;
-  document.getElementById("status").textContent =
-    `ASR ${h.asr_provider} · TTS ${h.tts_provider} · LLM ${h.llm_provider}`;
-  document.getElementById("banner").innerHTML = h.llm_provider === "mock"
-    ? `<div class="banner">Reply text is coming from a mock language model. The speech recognition and the
-       Sesotho voice are real models. Mock output is never presented as Sesotho model output.</div>` : "";
   show("dashboard");
 })();
 </script>

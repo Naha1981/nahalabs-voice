@@ -212,3 +212,88 @@ class AuditLog(Base, TimestampMixin):
     action: Mapped[str] = mapped_column(String(80), nullable=False)
     target: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     detail: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
+class AuthSession(Base, TimestampMixin):
+    __tablename__ = "auth_sessions"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    ip: Mapped[str] = mapped_column(String(60), default="", nullable=False)
+    user_agent: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LoginAttempt(Base, TimestampMixin):
+    __tablename__ = "login_attempts"
+    __table_args__ = (Index("ix_login_attempt_lookup", "email", "ip", "created_at"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(200), nullable=False)
+    ip: Mapped[str] = mapped_column(String(60), default="", nullable=False)
+    success: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class BusinessHours(Base, TimestampMixin):
+    __tablename__ = "business_hours"
+    __table_args__ = (UniqueConstraint("org_id", "weekday", name="uq_hours_org_weekday"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    weekday: Mapped[int] = mapped_column(Integer, nullable=False)  # 0 Monday .. 6 Sunday
+    opens_at: Mapped[str] = mapped_column(String(5), default="", nullable=False)  # HH:MM
+    closes_at: Mapped[str] = mapped_column(String(5), default="", nullable=False)
+    is_closed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class BusinessService(Base, TimestampMixin):
+    __tablename__ = "business_services"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None means "ask us"
+    duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class BusinessFaq(Base, TimestampMixin):
+    __tablename__ = "business_faqs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class KnowledgeDocument(Base, TimestampMixin):
+    __tablename__ = "knowledge_documents"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), default="text", nullable=False)  # text|faq|policy
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    uploaded_by: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+
+
+class KnowledgeChunk(Base, TimestampMixin):
+    __tablename__ = "knowledge_chunks"
+    __table_args__ = (Index("ix_chunk_org_document", "org_id", "document_id"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    document_id: Mapped[str] = mapped_column(String(32), ForeignKey("knowledge_documents.id"), nullable=False)
+    ordinal: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    tokens: Mapped[str] = mapped_column(Text, default="", nullable=False)  # normalised search terms
+
+
+class RetrievalLog(Base, TimestampMixin):
+    """Every retrieval that fed an answer, so an answer can be traced back to its source."""
+    __tablename__ = "retrieval_logs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    conversation_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    query: Mapped[str] = mapped_column(Text, nullable=False)
+    sources: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    top_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)

@@ -45,6 +45,19 @@ def get_sessionmaker() -> sessionmaker:
     return _sessionmaker
 
 
+def get_db():
+    """FastAPI dependency: one session per request, committed on success."""
+    session = get_sessionmaker()()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
 @contextmanager
 def session_scope():
     session = get_sessionmaker()()

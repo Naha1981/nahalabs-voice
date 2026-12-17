@@ -47,6 +47,7 @@ class Settings:
     database_url: str = field(default_factory=lambda: _env("DATABASE_URL", "sqlite:///./data/nahalabs_voice.db"))
     media_dir: Path = field(default_factory=lambda: Path(_env("MEDIA_DIR", "./data/media")))
     retention_hours: int = field(default_factory=lambda: int(_env("AUDIO_RETENTION_HOURS", "24")))
+    cookie_secure: bool = field(default_factory=lambda: _env("COOKIE_SECURE", "false").lower() == "true")
 
     @property
     def whatsapp_configured(self) -> bool:
