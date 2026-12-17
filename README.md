@@ -9,7 +9,7 @@ transcribes it, understands it, answers in Sesotho and sends spoken Sesotho back
 | --- | --- | --- | --- |
 | Speech to text | `dsfsi-anv/whisper-small-anv-sot` | Apache-2.0 | CPU, ~1.3x realtime on one core |
 | Text to speech | `UBC-NLP/Simba-TTS-sot` | CC BY 4.0 | CPU, ~0.4x realtime on one core |
-| Language model | **mock** until a provider is chosen | - | - |
+| Language model | chain: Groq -> Google AI Studio -> OpenRouter, free tiers | - | - |
 | Retrieval | BM25 over the business's own hours, services, answers and documents | in-house | milliseconds |
 
 Measured on real NCHLT Sesotho recordings (cc-by-4.0): mean WER 0.20 over 6 clips.
@@ -19,6 +19,28 @@ The mock providers are labelled everywhere: `is_mock=True` on the result, `mock-
 provider name, a warning line in the turn summary, `is_mock` on the stored message, and the
 `MOCK PROVIDER - NOT REAL SESOTHO MODEL OUTPUT` banner. No mock output is ever presented as
 model output.
+
+## The language-model chain
+
+`app/providers/llm_chain.py` tries providers in order and moves to the next one on a rate limit,
+quota error, timeout, 5xx, bad key or empty answer. The caller sees one answer; the turn never dies
+because one free tier ran dry. Order and why:
+
+1. **Groq** - fastest of the three (their table lists 280-1000 tokens/second), so the customer waits
+   least. Its per-model limits are small: `openai/gpt-oss-120b` is listed at 10 requests/minute and
+   100 requests/day, which is a busy morning for one shop.
+2. **Google AI Studio** - frontier quality with a per-project daily free quota; slower than Groq but
+   a much larger daily budget, so it is the second engine.
+3. **OpenRouter** - free models share one global pool with request caps and 429s, so it is the
+   safety net at the end, not a primary.
+
+Several models can be listed per provider (comma-separated in `GROQ_MODEL` and friends), so a
+retired model costs one attempt instead of the whole provider. Every attempt is logged
+(`llm.answered provider=... attempt=... fallback=True`) and written to the `llm_calls` table, so a
+fallback is a fact you can query, not a claim.
+
+Keys live only in the server environment. They are sent as bearer headers, never in the request
+body, never to the browser, never in the repo.
 
 ## Sign in
 

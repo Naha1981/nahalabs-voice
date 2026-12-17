@@ -6,6 +6,7 @@ from app.config import settings
 from .asr_dsfsi import DsfsiWhisperASR
 from .asr_sunbird import SunbirdASR
 from .base import ProviderUnavailable
+from .llm_chain import build_chain
 from .llm_openai_compat import OpenAICompatLLM
 from .mock import MockASR, MockLLM, MockTTS
 from .tts_simba import SimbaTTS
@@ -34,10 +35,29 @@ def get_tts_provider(name: str | None = None):
     raise ProviderUnavailable(f"unknown TTS_PROVIDER '{name}' (simba | sunbird | mock)")
 
 
+def configured_keys() -> dict:
+    """Which providers have a key right now. Missing keys are simply not used."""
+    return {
+        "groq": settings.groq_api_key,
+        "google": settings.google_api_key,
+        "openrouter": settings.openrouter_api_key,
+        "groq_models": [m.strip() for m in settings.groq_model.split(",") if m.strip()],
+        "google_models": [m.strip() for m in settings.google_model.split(",") if m.strip()],
+        "openrouter_models": [m.strip() for m in settings.openrouter_model.split(",") if m.strip()],
+    }
+
+
 def get_llm_provider(name: str | None = None):
     name = (name or settings.llm_provider).lower()
     if name == "mock":
         return MockLLM()
+    if name == "chain":
+        keys = configured_keys()
+        if not any(keys[k] for k in ("groq", "google", "openrouter")):
+            # Nothing to chain yet. Fall back to the labelled mock so the loop keeps turning,
+            # and the warning line plus the amber banner say so on every turn.
+            return MockLLM()
+        return build_chain(keys)
     if name in ("openai", "openai-compatible", "groq", "openrouter", "google"):
         return OpenAICompatLLM(settings.llm_base_url, settings.llm_api_key, settings.llm_model)
     raise ProviderUnavailable(f"unknown LLM_PROVIDER '{name}' (openai-compatible | mock)")

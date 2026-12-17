@@ -368,8 +368,9 @@ async function show(name) {
   ORG = me.organisation;
   shell(ORG.name, ORG.is_demo);
   const h = await api("/healthz");
-  document.getElementById("status").textContent = `ASR ${h.asr_provider} · TTS ${h.tts_provider} · LLM ${h.llm_provider}`;
-  if (h.llm_provider === "mock") {
+  document.getElementById("status").textContent =
+    `ASR ${h.asr_provider} · TTS ${h.tts_provider} · LLM ${h.llm_is_mock ? "mock" : h.llm_chain.join(" → ")}`;
+  if (h.llm_is_mock) {
     document.getElementById("banner").innerHTML =
       `<div class="banner">Reply text is coming from a mock language model. The speech recognition and the
        Sesotho voice are real models. Mock output is never presented as Sesotho model output.</div>`;

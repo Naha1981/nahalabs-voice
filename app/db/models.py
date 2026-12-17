@@ -297,3 +297,22 @@ class RetrievalLog(Base, TimestampMixin):
     query: Mapped[str] = mapped_column(Text, nullable=False)
     sources: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     top_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+
+
+class LlmCall(Base, TimestampMixin):
+    """One row per provider attempt, so the chain is visible after the fact."""
+    __tablename__ = "llm_calls"
+    __table_args__ = (Index("ix_llm_call_org_created", "org_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    conversation_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    turn_id: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    attempt_no: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    ok: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_kind: Mapped[str] = mapped_column(String(30), default="", nullable=False)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    detail: Mapped[str] = mapped_column(Text, default="", nullable=False)

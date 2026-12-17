@@ -13,7 +13,7 @@ from app.audio import ffmpeg
 from app.config import settings
 from app.db import repo
 from app.db.models import (
-    AudioAsset, ConversationMessage, MessageDeliveryStatus, RetrievalLog,
+    AudioAsset, ConversationMessage, LlmCall, MessageDeliveryStatus, RetrievalLog,
     SpeechGenerationRecord, TranscriptionRecord, WhatsAppWebhookEvent, utcnow,
 )
 from app.knowledge import context as knowledge
@@ -34,6 +34,25 @@ def _context_fn(db: Session, org_id: str, conversation_id: str):
         return ctx
 
     return build
+
+
+def _record_llm(db: Session, org_id: str, conversation_id: str, turn_id: str, result) -> None:
+    """Persist every provider attempt, so a fallback is a fact in the database, not a claim."""
+    attempts = getattr(result, "attempts", None) or []
+    if not attempts:
+        db.add(LlmCall(org_id=org_id, conversation_id=conversation_id, turn_id=turn_id,
+                       attempt_no=1, provider=result.provider, model=result.model, ok=True,
+                       latency_ms=int((result.latency_s or 0) * 1000), fallback_used=False,
+                       detail="single provider, no chain in use"))
+        return
+    for index, attempt in enumerate(attempts, start=1):
+        db.add(LlmCall(
+            org_id=org_id, conversation_id=conversation_id, turn_id=turn_id, attempt_no=index,
+            provider=attempt.get("provider", ""), model=attempt.get("model", ""),
+            ok=bool(attempt.get("ok")), latency_ms=int(attempt.get("latency_ms") or 0),
+            http_status=attempt.get("http_status"), error_kind=attempt.get("error_kind", "") or "",
+            fallback_used=index > 1, detail=(attempt.get("detail") or "")[:400],
+        ))
 
 
 def _save_asset(db: Session, org_id: str, conversation_id: str, purpose: str, path: Path,
@@ -88,6 +107,7 @@ def process_message(db: Session, payload: dict, client, asr=None, tts=None, llm=
             provider=result.tts.provider, model=result.tts.model, voice=result.tts.voice,
             duration_s=result.tts.duration_s, latency_s=result.tts.latency_s, is_mock=result.tts.is_mock,
         ))
+        _record_llm(db, org_id, conversation.id, result.turn_id, result.llm)
         outbound_id = client.send_audio(payload["from_wa_id"], result.reply_voice)
         db.add(ConversationMessage(
             org_id=org_id, conversation_id=conversation.id, direction="outbound", kind="audio",
@@ -116,6 +136,7 @@ def process_message(db: Session, payload: dict, client, asr=None, tts=None, llm=
             {"role": "system", "content": SYSTEM_PROMPT_SOT.format(**ctx.as_prompt_dict())},
             {"role": "user", "content": text},
         ])
+        _record_llm(db, org_id, conversation.id, "", reply)
         outbound_id = client.send_text(payload["from_wa_id"], reply.text)
         db.add(ConversationMessage(
             org_id=org_id, conversation_id=conversation.id, direction="outbound", kind="text",

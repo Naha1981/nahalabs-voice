@@ -15,7 +15,7 @@ class Settings:
     # Speech providers: dsfsi | sunbird | mock
     asr_provider: str = field(default_factory=lambda: _env("ASR_PROVIDER", "dsfsi"))
     tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "simba"))
-    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "mock"))
+    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "chain"))
 
     asr_model_id: str = field(default_factory=lambda: _env("ASR_MODEL_ID", "dsfsi-anv/whisper-small-anv-sot"))
     tts_model_id: str = field(default_factory=lambda: _env("TTS_MODEL_ID", "UBC-NLP/Simba-TTS-sot"))
@@ -27,6 +27,14 @@ class Settings:
     )
 
     hf_token: str = field(default_factory=lambda: _env("HF_TOKEN"))
+    # Language-model chain. Keys are read here and never leave the server.
+    groq_api_key: str = field(default_factory=lambda: _env("GROQ_API_KEY"))
+    groq_model: str = field(default_factory=lambda: _env("GROQ_MODEL", "openai/gpt-oss-120b"))
+    google_api_key: str = field(default_factory=lambda: _env("GOOGLE_API_KEY"))
+    google_model: str = field(default_factory=lambda: _env("GOOGLE_MODEL", "gemini-3.1-flash-lite"))
+    openrouter_api_key: str = field(default_factory=lambda: _env("OPENROUTER_API_KEY"))
+    openrouter_model: str = field(default_factory=lambda: _env("OPENROUTER_MODEL", "google/gemma-4-31b-it:free"))
+
     llm_base_url: str = field(default_factory=lambda: _env("LLM_BASE_URL"))
     llm_api_key: str = field(default_factory=lambda: _env("LLM_API_KEY"))
     llm_model: str = field(default_factory=lambda: _env("LLM_MODEL"))

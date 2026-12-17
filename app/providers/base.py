@@ -43,6 +43,9 @@ class LLMResult:
     is_mock: bool
     latency_s: float = 0.0
     usage: dict = field(default_factory=dict)
+    attempts: list = field(default_factory=list)  # one entry per provider tried, in order
+    fallback_used: bool = False
+    answered_by: str = ""
 
 
 @runtime_checkable

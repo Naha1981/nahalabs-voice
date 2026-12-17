@@ -39,11 +39,17 @@ def dashboard_page():
 def healthz():
     with session_scope() as db:
         db.execute(select(1))
+    from app.providers.registry import configured_keys
+
+    keys = configured_keys()
+    chain = [name for name in ("groq", "google", "openrouter") if keys[name]]
     return {
         "status": "ok",
         "asr_provider": settings.asr_provider,
         "tts_provider": settings.tts_provider,
         "llm_provider": settings.llm_provider,
+        "llm_chain": chain,  # provider names only, never keys
+        "llm_is_mock": settings.llm_provider == "mock" or not chain,
         "whatsapp_configured": settings.whatsapp_configured,
     }
 
