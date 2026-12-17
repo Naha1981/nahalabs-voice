@@ -9,8 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.db import session as dbsession
 from app.auth.passwords import hash_password
 from app.db.models import (
-    BusinessFaq, BusinessHours, BusinessProfile, BusinessService, Conversation, ConversationMessage,
-    Customer, KnowledgeChunk, KnowledgeDocument, Organization, User,
+    Booking, BusinessFaq, BusinessHours, BusinessProfile, BusinessService, Conversation,
+    ConversationMessage, Customer, KnowledgeChunk, KnowledgeDocument, Lead, Organization, User,
 )
 from app.knowledge import chunking, search as kb_search
 
@@ -63,6 +63,15 @@ def main() -> int:
             body="Lumela! Re butsoe ka Mantaha ho fihla ka Labohlano, ka hora ea borobeli hoseng "
                  "ho fihla ka hora ea bohlano mantsiboea. Re ka u thusa ka eng?",
         ))
+        db.add(Lead(org_id=org.id, customer_id=customer.id, name="Thabo Mokoena",
+                    phone="27821234567", interest="braids for a wedding on Saturday"))
+        import datetime as _dt
+        starts = _dt.datetime(2026, 12, 21, 9, 0, tzinfo=_dt.timezone(_dt.timedelta(hours=2)))
+        db.add(Booking(org_id=org.id, customer_id=customer.id, customer_name="Thabo Mokoena",
+                       customer_phone="27821234567",
+                       starts_at=starts.astimezone(_dt.timezone.utc),
+                       ends_at=(starts + _dt.timedelta(minutes=45)).astimezone(_dt.timezone.utc),
+                       status="confirmed", created_by="owner@demo.nahalabs.co.za"))
         convo.last_message_at = customer.last_seen_at = __import__("datetime").datetime.now(
             __import__("datetime").timezone.utc)
         print(org.id)

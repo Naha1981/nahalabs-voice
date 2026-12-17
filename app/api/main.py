@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.agent import tools as agent_tools
 from app.api.deps import current_org, require_writer
 from app.auth import guard
 from app.auth.routes import router as auth_router
@@ -17,7 +18,8 @@ from app.config import settings
 from app.db import repo
 from app.db.models import (
     BusinessFaq, BusinessHours, BusinessProfile, BusinessService, Conversation, ConversationMessage,
-    Customer, KnowledgeChunk, KnowledgeDocument, MessageDeliveryStatus, Organization, RetrievalLog, User,
+    Booking, Customer, KnowledgeChunk, KnowledgeDocument, Lead, MessageDeliveryStatus,
+    Organization, RetrievalLog, User,
 )
 from app.db.session import get_db, session_scope
 from app.knowledge import chunking
@@ -299,3 +301,105 @@ def handover(conversation_id: str, body: HandoverIn, request: Request,
     convo.handover_reason = body.reason
     repo.audit(db, org.id, user.email, "conversation.handover", convo.id, body.reason)
     return {"ok": True, "status": convo.status}
+
+
+# ---------------------------------------------------------------- leads and bookings
+
+class LeadIn(BaseModel):
+    name: str = Field(default="", max_length=120)
+    phone: str = Field(default="", max_length=40)
+    interest: str = Field(min_length=1, max_length=2000)
+
+
+class BookingIn(BaseModel):
+    customer_name: str = Field(min_length=1, max_length=120)
+    customer_phone: str = Field(default="", max_length=40)
+    starts_at: str = Field(min_length=10, max_length=40)
+    service_id: str | None = None
+    notes: str = Field(default="", max_length=1000)
+
+
+@app.get("/api/leads")
+def list_leads(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Lead).where(Lead.org_id == org.id)
+                      .order_by(Lead.created_at.desc()).limit(100)).all()
+    return {"leads": [{"id": l.id, "name": l.name, "phone": l.phone, "interest": l.interest,
+                       "status": l.status, "created_at": l.created_at.isoformat()} for l in rows]}
+
+
+@app.post("/api/leads", status_code=201)
+def add_lead(body: LeadIn, request: Request, org: Organization = Depends(current_org),
+             user: User = Depends(require_writer), db: Session = Depends(get_db)):
+    guard.assert_same_origin(request)
+    try:
+        result = agent_tools.create_customer_lead(db, org.id, body.interest, body.name, body.phone,
+                                                  actor=user.email)
+    except agent_tools.ToolError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    repo.audit(db, org.id, user.email, "lead.created", result["lead_id"])
+    return result
+
+
+@app.get("/api/bookings")
+def list_bookings(org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Booking).where(Booking.org_id == org.id)
+                      .order_by(Booking.starts_at.desc()).limit(100)).all()
+    from datetime import timezone as _tz
+    from zoneinfo import ZoneInfo
+
+    sast = ZoneInfo("Africa/Johannesburg")
+
+    def local(value):
+        aware = value if value.tzinfo else value.replace(tzinfo=_tz.utc)
+        return aware.astimezone(sast).isoformat()
+
+    return {"bookings": [{"id": b.id, "customer_name": b.customer_name, "customer_phone": b.customer_phone,
+                          "starts_at": b.starts_at.isoformat(), "starts_at_local": local(b.starts_at),
+                          "ends_at": b.ends_at.isoformat(), "status": b.status,
+                          "service_id": b.service_id, "notes": b.notes}
+                         for b in rows]}
+
+
+@app.get("/api/bookings/availability")
+def availability(day: str = Query(min_length=10, max_length=10), service_id: str | None = None,
+                 org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    try:
+        return agent_tools.check_booking_availability(db, org.id, day, service_id)
+    except agent_tools.ToolError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/bookings", status_code=201)
+def add_booking(body: BookingIn, request: Request, org: Organization = Depends(current_org),
+                user: User = Depends(require_writer), db: Session = Depends(get_db)):
+    """A booking made from the dashboard. The customer agreed in the conversation, so it is confirmed."""
+    guard.assert_same_origin(request)
+    try:
+        result = agent_tools.create_booking(db, org.id, body.customer_name, body.customer_phone,
+                                            body.starts_at, body.service_id, body.notes,
+                                            customer_confirmed=True, actor=user.email)
+        agent_tools.confirm_booking(db, org.id, result["booking_id"], actor=user.email)
+    except agent_tools.ToolError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    repo.audit(db, org.id, user.email, "booking.created", result["booking_id"])
+    return result
+
+
+@app.post("/api/bookings/{booking_id}/confirm")
+def confirm(booking_id: str, request: Request, org: Organization = Depends(current_org),
+            user: User = Depends(require_writer), db: Session = Depends(get_db)):
+    guard.assert_same_origin(request)
+    try:
+        return agent_tools.confirm_booking(db, org.id, booking_id, actor=user.email)
+    except agent_tools.ToolError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/bookings/{booking_id}/cancel")
+def cancel(booking_id: str, request: Request, org: Organization = Depends(current_org),
+           user: User = Depends(require_writer), db: Session = Depends(get_db)):
+    guard.assert_same_origin(request)
+    try:
+        return agent_tools.cancel_booking(db, org.id, booking_id, actor=user.email)
+    except agent_tools.ToolError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

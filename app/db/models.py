@@ -316,3 +316,56 @@ class LlmCall(Base, TimestampMixin):
     error_kind: Mapped[str] = mapped_column(String(30), default="", nullable=False)
     fallback_used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     detail: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
+class Lead(Base, TimestampMixin):
+    __tablename__ = "leads"
+    __table_args__ = (Index("ix_lead_org_created", "org_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    customer_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("customers.id"), nullable=True)
+    conversation_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    phone: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    interest: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="new", nullable=False)  # new|contacted|won|lost
+    source: Mapped[str] = mapped_column(String(20), default="whatsapp", nullable=False)
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class LeadEvent(Base, TimestampMixin):
+    __tablename__ = "lead_events"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    lead_id: Mapped[str] = mapped_column(String(32), ForeignKey("leads.id"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    actor: Mapped[str] = mapped_column(String(120), default="agent", nullable=False)
+
+
+class Booking(Base, TimestampMixin):
+    __tablename__ = "bookings"
+    __table_args__ = (Index("ix_booking_org_start", "org_id", "starts_at"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    customer_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("customers.id"), nullable=True)
+    conversation_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    service_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("business_services.id"), nullable=True)
+    customer_name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    customer_phone: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)  # pending|confirmed|cancelled
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(120), default="agent", nullable=False)
+
+
+class BookingEvent(Base, TimestampMixin):
+    __tablename__ = "booking_events"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    org_id: Mapped[str] = mapped_column(String(32), ForeignKey("organizations.id"), nullable=False, index=True)
+    booking_id: Mapped[str] = mapped_column(String(32), ForeignKey("bookings.id"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    actor: Mapped[str] = mapped_column(String(120), default="agent", nullable=False)

@@ -126,8 +126,8 @@ function shell(orgName, isDemo) {
       <button data-screen="conversations">Conversations</button>
       <button data-screen="customers">Customers</button>
       <button data-screen="knowledge">Business Knowledge</button>
-      <button disabled>Leads (next)</button>
-      <button disabled>Bookings (next)</button>
+      <button data-screen="leads">Leads</button>
+      <button data-screen="bookings">Bookings</button>
       <button disabled>AI Agent Studio (next)</button>
       <button disabled>Voice Settings (next)</button>
       <button disabled>WhatsApp Integration (next)</button>
@@ -342,11 +342,92 @@ function flash(message) {
   setTimeout(() => { el.innerHTML = previous; }, 2500);
 }
 
+async function leads() {
+  const d = await api("/api/leads");
+  return `${d.leads.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Interested in</th><th>Status</th><th>When</th></tr></thead>
+    <tbody>${d.leads.map(l => `<tr><td>${esc(l.name || "-")}</td><td>${esc(l.phone || "-")}</td>
+      <td>${esc(l.interest)}</td><td><span class="pill">${esc(l.status)}</span></td>
+      <td>${esc(l.created_at.slice(0, 16).replace("T", " "))}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="card empty">No leads yet. The agent records one when a customer shows interest.</div>`}
+  <form id="leadform">
+    <div class="row"><div><label>Name</label><input name="name" placeholder="Thabo" /></div>
+    <div><label>Phone</label><input name="phone" placeholder="27821234567" /></div></div>
+    <label>What are they interested in</label><input name="interest" placeholder="braids for a wedding on Saturday" />
+    <div style="margin-top:12px"><button class="primary" type="submit">Add lead</button></div>
+  </form>`;
+}
+
+async function wireLeads() {
+  const f = document.getElementById("leadform");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(f).entries());
+    await api("/api/leads", { body: fd });
+    show("leads");
+  };
+}
+
+async function bookings() {
+  const d = await api("/api/bookings");
+  return `${d.bookings.length ? `<table><thead><tr><th>Customer</th><th>Starts</th><th>Status</th><th></th></tr></thead>
+    <tbody>${d.bookings.map(b => `<tr><td>${esc(b.customer_name)}<div class="org">${esc(b.customer_phone)}</div></td>
+      <td>${esc((b.starts_at_local || b.starts_at).slice(0, 16).replace("T", " "))} <span class="org">SAST</span></td>
+      <td><span class="pill">${esc(b.status)}</span></td>
+      <td>${b.status === "pending" ? `<button class="act" onclick="bookingAction('${esc(b.id)}','confirm')">Confirm</button>` : ""}
+          ${b.status !== "cancelled" ? `<button class="act" onclick="bookingAction('${esc(b.id)}','cancel')">Cancel</button>` : ""}</td>
+      </tr>`).join("")}</tbody></table>`
+    : `<div class="card empty">No bookings yet.</div>`}
+  <h3>Check a day</h3>
+  <form id="availform">
+    <div class="row"><div><label>Date</label><input name="day" type="date" /></div>
+    <div><label>&nbsp;</label><button class="primary" type="submit">Show free times</button></div></div>
+  </form>
+  <div id="availout"></div>
+  <h3>Add a booking</h3>
+  <form id="bookingform">
+    <div class="row"><div><label>Customer name</label><input name="customer_name" /></div>
+    <div><label>Phone</label><input name="customer_phone" placeholder="27821234567" /></div></div>
+    <label>Starts at</label><input name="starts_at" placeholder="2026-12-21T09:00:00+02:00" />
+    <div style="margin-top:12px"><button class="primary" type="submit">Book</button></div>
+  </form>`;
+}
+
+async function bookingAction(id, action) {
+  try { await api(`/api/bookings/${id}/${action}`, { method: "POST" }); show("bookings"); }
+  catch (e) { alert(e.message); }
+}
+
+async function wireBookings() {
+  const f = document.getElementById("bookingform");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(f).entries());
+    try { await api("/api/bookings", { body: fd }); show("bookings"); }
+    catch (err) { alert(err.message); }
+  };
+  const a = document.getElementById("availform");
+  a.onsubmit = async (e) => {
+    e.preventDefault();
+    const day = new FormData(a).get("day");
+    const out = document.getElementById("availout");
+    out.innerHTML = `<div class="card empty">Checking...</div>`;
+    try {
+      const r = await api(`/api/bookings/availability?day=${encodeURIComponent(day)}`);
+      out.innerHTML = r.open && r.slots.length
+        ? `<table><tbody>${r.slots.map(s => `<tr><td>${esc(s.slice(0, 16).replace("T", " "))}</td>
+            <td>${esc(r.duration_minutes)} minutes</td></tr>`).join("")}</tbody></table>`
+        : `<div class="card empty">Closed, or nothing free that day.</div>`;
+    } catch (err) { out.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; }
+  };
+}
+
 const screens = {
   dashboard: ["Dashboard", dashboard, null],
   conversations: ["Conversations", conversations, null],
   customers: ["Customers", customers, null],
   knowledge: ["Business Knowledge", knowledge, wireKnowledge],
+  leads: ["Leads", leads, wireLeads],
+  bookings: ["Bookings", bookings, wireBookings],
 };
 
 async function show(name) {
