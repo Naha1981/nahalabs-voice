@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from app.config import settings
 
+from .asr_ct2 import CT2WhisperASR
 from .asr_dsfsi import DsfsiWhisperASR
 from .asr_sunbird import SunbirdASR
 from .base import ProviderUnavailable
@@ -17,6 +18,8 @@ def get_asr_provider(name: str | None = None):
     name = (name or settings.asr_provider).lower()
     if name in ("dsfsi", "whisper", "whisper-small-sot"):
         return DsfsiWhisperASR(settings.asr_model_id)
+    if name in ("ct2", "int8", "whisper-ct2"):
+        return CT2WhisperASR(settings.asr_model_id)
     if name == "sunbird":
         return SunbirdASR(settings.sunbird_asr_model_id, hf_token=settings.hf_token)
     if name == "mock":
