@@ -32,6 +32,14 @@ app.include_router(webhook_router)
 app.include_router(auth_router)
 
 
+@app.get("/")
+def root():
+    """A stranger who opens the bare URL lands on the sign-in page, not a 404."""
+    from fastapi.responses import RedirectResponse
+
+    return RedirectResponse("/dashboard")
+
+
 @app.get("/dashboard")
 def dashboard_page():
     return FileResponse(Path(__file__).parent / "static" / "dashboard.html")

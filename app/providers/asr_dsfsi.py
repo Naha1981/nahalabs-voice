@@ -9,9 +9,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-import numpy as np
-import soundfile as sf
-
 from .base import ASRResult, ProviderUnavailable
 
 
@@ -40,6 +37,7 @@ class DsfsiWhisperASR:
 
     def transcribe(self, audio_path: Path, language: str = "sot") -> ASRResult:
         self._load()
+        import soundfile as sf
         import torch
 
         audio, sr = sf.read(str(audio_path), dtype="float32")
