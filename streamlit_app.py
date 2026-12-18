@@ -89,7 +89,7 @@ if audio is not None:
     st.write(result.transcript or "(nothing recognised)")
     st.markdown("**The answer, in Sesotho**")
     st.write(result.reply_text)
-    st.audio(result.reply_voice.read_bytes(), format="audio/ogg")
+    st.audio(result.reply_wav.read_bytes(), format="audio/wav")
     st.caption(
         f"answered by {result.llm.answered_by} · fallback {result.llm.fallback_used} · "
         f"{len(result.sources)} knowledge sources · ASR {result.asr.latency_s}s · "
