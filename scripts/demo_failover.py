@@ -44,7 +44,7 @@ def transport() -> httpx.MockTransport:
 
 
 def main() -> int:
-    audio = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/tmp/voice/wav/clip0.wav")
+    audio = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/samples/sesotho-nchlt-clip0.wav")
     if not audio.exists():
         print(f"missing audio: {audio}")
         return 2
