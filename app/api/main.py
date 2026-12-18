@@ -49,8 +49,13 @@ def dashboard_page():
 def healthz():
     with session_scope() as db:
         db.execute(select(1))
+    import importlib.util
+
     from app.providers.registry import configured_keys
 
+    # Say plainly whether this host can run the speech models at all. A 512 MB dashboard host
+    # cannot; the voice engine lives on the model host.
+    speech_ready = all(importlib.util.find_spec(m) is not None for m in ("torch", "transformers"))
     keys = configured_keys()
     chain = [name for name in ("groq", "google", "openrouter") if keys[name]]
     return {
@@ -60,6 +65,7 @@ def healthz():
         "llm_provider": settings.llm_provider,
         "llm_chain": chain,  # provider names only, never keys
         "llm_is_mock": settings.llm_provider == "mock" or not chain,
+        "speech_ready": speech_ready,
         "whatsapp_configured": settings.whatsapp_configured,
     }
 

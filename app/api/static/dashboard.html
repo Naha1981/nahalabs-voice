@@ -449,12 +449,20 @@ async function show(name) {
   ORG = me.organisation;
   shell(ORG.name, ORG.is_demo);
   const h = await api("/healthz");
+  const speech = h.speech_ready
+    ? `ASR ${h.asr_provider} · TTS ${h.tts_provider}`
+    : "voice engine on the model host (not this server)";
   document.getElementById("status").textContent =
-    `ASR ${h.asr_provider} · TTS ${h.tts_provider} · LLM ${h.llm_is_mock ? "mock" : h.llm_chain.join(" → ")}`;
+    `${speech} · LLM ${h.llm_is_mock ? "mock" : h.llm_chain.join(" → ")}`;
+  const notes = [];
   if (h.llm_is_mock) {
-    document.getElementById("banner").innerHTML =
-      `<div class="banner">Reply text is coming from a mock language model. The speech recognition and the
-       Sesotho voice are real models. Mock output is never presented as Sesotho model output.</div>`;
+    notes.push(`Reply text is coming from a mock language model. Mock output is never presented as Sesotho model output.`);
+  }
+  if (!h.speech_ready) {
+    notes.push(`This link runs the dashboard, sign-in, knowledge base and bookings. The Sesotho speech models need about 2 GB of memory and run on a separate model host, so a voice note sent to this instance would not be transcribed here.`);
+  }
+  if (notes.length) {
+    document.getElementById("banner").innerHTML = `<div class="banner">${notes.join(" ")}</div>`;
   }
   show("dashboard");
 })();
