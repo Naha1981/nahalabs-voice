@@ -12,6 +12,8 @@ import base64
 import os
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import streamlit as st
@@ -115,20 +117,85 @@ if rec_error and turn is None:
         st.markdown('<p class="nl-meta">The microphone could not be opened. Check the browser '
                     "permission for this page and try again.</p>", unsafe_allow_html=True)
 
+STAGE_LABEL = {
+    "loading": "Re hlophisa lentsoe · Waking the voice",
+    "listening": "Re mamela · Listening",
+    "thinking": "Re nahana · Thinking",
+    "speaking": "Re bua · Speaking",
+}
+
+
+class _Staged:
+    """Pass-through wrapper that reports which stage of the turn is running.
+
+    The pipeline is untouched: this only says "thinking" just before the model is asked,
+    and "speaking" just before the voice is asked, so the screen never sits on one label.
+    """
+
+    def __init__(self, inner, stage, stage_name):
+        object.__setattr__(self, "_inner", inner)
+        object.__setattr__(self, "_stage", stage)
+        object.__setattr__(self, "_stage_name", stage_name)
+
+    def __getattr__(self, item):
+        return getattr(self._inner, item)
+
+    def transcribe(self, *a, **k):
+        self._stage["s"] = "thinking"
+        return self._inner.transcribe(*a, **k)
+
+    def complete(self, *a, **k):
+        self._stage["s"] = "speaking"
+        return self._inner.complete(*a, **k)
+
+    def synthesize(self, *a, **k):
+        self._stage["s"] = "speaking"
+        return self._inner.synthesize(*a, **k)
+
+
 if fresh:
-    with right:
-        ui.render_status("Re mamela · Listening, thinking, speaking")
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
         tmp.write(audio_bytes)
         path = Path(tmp.name)
-    asr, tts = models()
-    from app.pipeline.turn import run_turn
 
-    result = run_turn(path, workdir=Path(tempfile.mkdtemp()), asr=asr, tts=tts, llm=llm,
-                      context_fn=context_for(org_id))
-    st.session_state["turn"] = result
-    st.session_state["turn_stamp"] = stamp
-    st.rerun()
+    stage = {"s": "loading"}
+    out: dict = {}
+
+    def _work():
+        try:
+            asr, tts = models()
+            from app.pipeline.turn import run_turn
+
+            stage["s"] = "listening"
+            out["result"] = run_turn(
+                path,
+                workdir=Path(tempfile.mkdtemp()),
+                asr=_Staged(asr, stage, "asr"),
+                tts=_Staged(tts, stage, "tts"),
+                llm=_Staged(llm, stage, "llm"),
+                context_fn=context_for(org_id),
+            )
+        except Exception as exc:  # shown on the page instead of a frozen label
+            out["error"] = exc
+
+    with right:
+        slot = st.empty()
+    worker = threading.Thread(target=_work, daemon=True)
+    worker.start()
+    while worker.is_alive():
+        with slot.container():
+            ui.render_status(STAGE_LABEL.get(stage["s"], STAGE_LABEL["thinking"]))
+        time.sleep(0.4)
+    worker.join()
+    slot.empty()
+
+    if out.get("error") is not None:
+        with right:
+            ui.render_status("Ho na le bothata · The turn could not finish. Please try again.")
+    else:
+        st.session_state["turn"] = out["result"]
+        st.session_state["turn_stamp"] = stamp
+        st.rerun()
 
 if turn is not None:
     with right:
