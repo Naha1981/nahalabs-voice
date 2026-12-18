@@ -1,0 +1,10 @@
+# For the public voice page (Streamlit Community Cloud, up to 2.7 GB, free, no card).
+--extra-index-url https://download.pytorch.org/whl/cpu
+streamlit>=1.39
+torch
+transformers
+soundfile
+numpy
+sqlalchemy
+httpx
+alembic
