@@ -82,9 +82,9 @@ a[class*="viewerBadge"],div[class*="profileContainer"],div[class*="profilePrevie
 /* thread */
 .nl-hide{display:none!important;}
 .nl-heard{background:var(--bubble);border-radius:18px 18px 6px 18px;padding:12px 15px;
-  margin-left:auto;max-width:86%;}
-.nl-tag{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;}
+  margin-left:auto;max-width:86%;max-height:26vh;overflow-y:auto;overscroll-behavior:contain;}
 .nl-heard p{margin:5px 0 0;font-size:14.5px;color:var(--ink);}
+.nl-tag{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;}
 .nl-answer{margin-top:13px;background:var(--card);border:1px solid var(--line);border-radius:22px;
   padding:17px 16px 13px;box-shadow:var(--shadow);}
 .nl-answer .nl-tag{color:var(--green);}
@@ -199,7 +199,8 @@ ANSWERED_CSS = """<style>
     min-width:48px!important;}
   .st-key-mic button[data-testid="stAudioInputActionButton"] svg{width:20px!important;height:20px!important;}
   .nl-miclabel{display:block!important;}
-  [data-testid="stMainBlockContainer"]{padding-bottom:92px!important;}
+  [data-testid="stMainBlockContainer"]{padding-bottom:104px!important;}
+  .nl-heard{max-height:24vh;}
 }
 </style>"""
 
