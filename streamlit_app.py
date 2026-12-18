@@ -2,6 +2,9 @@
 
 Press record, speak Sesotho, hear Sesotho back. The audio goes through the same pipeline as
 WhatsApp: ffmpeg normalise -> real Sesotho ASR -> provider chain (Groq first) -> real Sesotho TTS.
+
+This file is presentation only. The speech pipeline, the model providers and the knowledge base
+are unchanged; ui_voice.py holds the styling.
 """
 from __future__ import annotations
 
@@ -14,17 +17,20 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-st.set_page_config(page_title="NahaLabs Voice", page_icon="🎙️", layout="centered")
+import ui_voice as ui
+
+st.set_page_config(page_title="NahaLabs Voice", page_icon="", layout="wide",
+                   initial_sidebar_state="collapsed")
 
 
-@st.cache_resource(show_spinner="Loading the Sesotho speech models, about a minute the first time...")
+@st.cache_resource(show_spinner=False)
 def models():
     from app.providers.registry import get_asr_provider, get_tts_provider
 
     return get_asr_provider(), get_tts_provider()
 
 
-@st.cache_resource(show_spinner="Opening the business records...")
+@st.cache_resource(show_spinner=False)
 def business():
     from sqlalchemy import select
 
@@ -64,36 +70,60 @@ def context_for(org_id: str):
     return build
 
 
-st.title("NahaLabs Voice")
-st.caption("Your business can speak your customer's language.")
-
+dark = bool(st.session_state.get("dark", False))
 org_id, org_name = business()
 llm = chain()
-if llm is None:
-    st.warning("No language-model key is configured on this host, so no answer can be produced.")
-else:
-    st.caption(f"Answering as {org_name}, from that business's own hours, prices and documents.")
+ui.render_head(dark, org_name)
 
-audio = st.audio_input("Bulela, o bue Sesotho. Press the microphone and speak.")
+turn = st.session_state.get("turn")
+if turn is not None:
+    ui.render_answered_css()
+
+left, right = st.columns([1, 1], gap="large")
+with left:
+    with st.container(key="stage"):
+        if turn is not None:
+            ui.render_again_label()
+        ui.render_stage(prompt=turn is None)
+        with st.container(key="mic"):
+            audio = st.audio_input(
+                "Bulela, o bue Sesotho. Press the microphone and speak.",
+                label_visibility="collapsed",
+            )
+        ui.render_hint(show=turn is None)
+
+if llm is None:
+    with right:
+        st.markdown('<p class="nl-meta">This page has no language model configured, so it cannot '
+                    "answer yet.</p>", unsafe_allow_html=True)
+
+fresh = False
 if audio is not None:
+    stamp = getattr(audio, "file_id", None) or (getattr(audio, "name", ""), len(audio.getvalue()))
+    fresh = st.session_state.get("turn_stamp") != stamp
+
+if fresh:
+    with right:
+        ui.render_status("Re mamela · Listening, thinking, speaking")
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
         tmp.write(audio.getvalue())
         path = Path(tmp.name)
     asr, tts = models()
-    with st.spinner("Listening, thinking, speaking..."):
-        from app.pipeline.turn import run_turn
+    from app.pipeline.turn import run_turn
 
-        result = run_turn(path, workdir=Path(tempfile.mkdtemp()), asr=asr, tts=tts, llm=llm,
-                          context_fn=context_for(org_id))
-    st.markdown("**What was heard**")
-    st.write(result.transcript or "(nothing recognised)")
-    st.markdown("**The answer, in Sesotho**")
-    st.write(result.reply_text)
-    st.audio(result.reply_wav.read_bytes(), format="audio/wav")
-    st.caption(
-        f"answered by {result.llm.answered_by} · fallback {result.llm.fallback_used} · "
-        f"{len(result.sources)} knowledge sources · ASR {result.asr.latency_s}s · "
-        f"LLM {result.llm.latency_s}s · TTS {result.tts.latency_s}s"
-    )
-    for warning in result.warnings:
-        st.info(warning)
+    result = run_turn(path, workdir=Path(tempfile.mkdtemp()), asr=asr, tts=tts, llm=llm,
+                      context_fn=context_for(org_id))
+    st.session_state["turn"] = result
+    st.session_state["turn_stamp"] = stamp
+    st.rerun()
+
+if turn is not None:
+    with right:
+        ui.render_turn(turn.transcript, turn.reply_text)
+        with st.container(key="reply"):
+            st.audio(turn.reply_wav.read_bytes(), format="audio/wav")
+        ui.render_meta(org_name, len(turn.sources),
+                       float(turn.asr.latency_s + turn.llm.latency_s + turn.tts.latency_s),
+                       turn.warnings)
+
+ui.render_footer()
