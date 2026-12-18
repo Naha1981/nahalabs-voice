@@ -29,6 +29,10 @@ h1,h2,h3,h4{font-family:'Inter Tight',sans-serif!important;}
 header[data-testid="stHeader"],div[data-testid="stToolbar"],div[data-testid="stDecoration"],
 div[data-testid="stStatusWidget"],div[data-testid="stAppDeployButton"],#MainMenu,footer
 {display:none!important;height:0!important;}
+/* Streamlit Cloud viewer badge and owner avatar, bottom-right */
+a[class*="viewerBadge"],div[class*="profileContainer"],div[class*="profilePreview"],
+[data-testid="stProfileButton"]{display:none!important;}
+
 [data-testid="stAppViewContainer"]>.main{padding:0!important;}
 [data-testid="stMainBlockContainer"]{position:relative;padding:14px 20px 18px!important;
   max-width:560px!important;margin:0 auto;display:flex;flex-direction:column;min-height:100vh;}
@@ -63,7 +67,7 @@ div[data-testid="stStatusWidget"],div[data-testid="stAppDeployButton"],#MainMenu
 .st-key-mic [data-testid="stAudioInput"],.st-key-mic [data-testid="stAudioInput"] section,
 .st-key-mic [data-testid="stAudioInput"] *:not(button):not(button *){background:transparent!important;
   border-color:transparent!important;box-shadow:none!important;}
-.st-key-mic [data-testid="stAudioInput"]>div>div,.st-key-mic [data-testid="stAudioInput"]>div>div>div{background:transparent!important;border:0!important;
+.st-key-mic section,.st-key-mic [data-testid="stAudioInput"]>div,.st-key-mic [data-testid="stAudioInput"]>div>div,.st-key-mic [data-testid="stAudioInput"]>div>div>div{background:transparent!important;border:0!important;box-shadow:none!important;
   box-shadow:none!important;padding:0!important;}
 .st-key-mic [data-testid="stElementToolbar"]{display:none!important;}
 .st-key-mic [data-testid="stAudioInput"]{display:flex;justify-content:center;width:auto!important;margin:0 auto!important;background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important;}
