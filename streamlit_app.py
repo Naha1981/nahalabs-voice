@@ -8,6 +8,7 @@ are unchanged; ui_voice.py holds the styling.
 """
 from __future__ import annotations
 
+import base64
 import os
 import sys
 import tempfile
@@ -86,10 +87,7 @@ with left:
             ui.render_again_label()
         ui.render_stage(prompt=turn is None)
         with st.container(key="mic"):
-            audio = st.audio_input(
-                "Bulela, o bue Sesotho. Press the microphone and speak.",
-                label_visibility="collapsed",
-            )
+            rec = ui.recorder(size=48 if turn is not None else 148, key="rec")
         ui.render_hint(show=turn is None)
 
 if llm is None:
@@ -98,15 +96,30 @@ if llm is None:
                     "answer yet.</p>", unsafe_allow_html=True)
 
 fresh = False
-if audio is not None:
-    stamp = getattr(audio, "file_id", None) or (getattr(audio, "name", ""), len(audio.getvalue()))
-    fresh = st.session_state.get("turn_stamp") != stamp
+audio_bytes = None
+suffix = ".webm"
+rec_error = None
+if isinstance(rec, dict):
+    if rec.get("error"):
+        rec_error = rec["error"]
+    elif rec.get("audio"):
+        stamp = rec.get("id")
+        if st.session_state.get("turn_stamp") != stamp:
+            fresh = True
+            audio_bytes = base64.b64decode(rec["audio"])
+            mime = rec.get("mime") or ""
+            suffix = ".mp4" if "mp4" in mime else (".ogg" if "ogg" in mime else ".webm")
+
+if rec_error and turn is None:
+    with right:
+        st.markdown('<p class="nl-meta">The microphone could not be opened. Check the browser '
+                    "permission for this page and try again.</p>", unsafe_allow_html=True)
 
 if fresh:
     with right:
         ui.render_status("Re mamela · Listening, thinking, speaking")
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-        tmp.write(audio.getvalue())
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(audio_bytes)
         path = Path(tmp.name)
     asr, tts = models()
     from app.pipeline.turn import run_turn

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import streamlit as st
+from pathlib import Path
+import streamlit.components.v1 as components
 
 FONTS = (
     "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600"
@@ -60,24 +62,9 @@ a[class*="viewerBadge"],div[class*="profileContainer"],div[class*="profilePrevie
 .st-key-mic{margin-top:30px;}
 .st-key-mic{display:flex;justify-content:center;}
 .st-key-mic *::before,.st-key-mic *::after{background:transparent!important;box-shadow:none!important;}
-.st-key-mic [data-testid="stAudioInput"] div{background:transparent!important;border-radius:0!important;
-  box-shadow:none!important;}
-.st-key-mic [data-testid="stAudioInput"]>div{padding:0!important;width:auto!important;height:auto!important;}
-.st-key-mic [data-testid="stAudioInputWaveformTimeCode"]{display:none!important;}
-.st-key-mic [data-testid="stAudioInput"],.st-key-mic [data-testid="stAudioInput"] section,
-.st-key-mic [data-testid="stAudioInput"] *:not(button):not(button *){background:transparent!important;
-  border-color:transparent!important;box-shadow:none!important;}
-.st-key-mic section,.st-key-mic [data-testid="stAudioInput"]>div,.st-key-mic [data-testid="stAudioInput"]>div>div,.st-key-mic [data-testid="stAudioInput"]>div>div>div{background:transparent!important;border:0!important;box-shadow:none!important;
-  box-shadow:none!important;padding:0!important;}
-.st-key-mic [data-testid="stElementToolbar"]{display:none!important;}
-.st-key-mic [data-testid="stAudioInput"]{display:flex;justify-content:center;width:auto!important;margin:0 auto!important;background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important;}
-.st-key-mic button[data-testid="stAudioInputActionButton"]{
-  width:148px!important;height:148px!important;min-width:148px!important;border-radius:50%!important;
-  border:0!important;background:var(--green)!important;color:#fff!important;display:grid!important;
-  place-items:center!important;box-shadow:0 22px 46px -18px rgba(27,74,58,.85),
-  inset 0 0 0 1px rgba(200,174,130,.45)!important;}
-.st-key-mic button[data-testid="stAudioInputActionButton"] svg{width:48px!important;height:48px!important;}
-.st-key-mic button[data-testid="stAudioInputActionButton"] p{font-size:0!important;}
+.st-key-mic [data-testid="stCustomComponentV1"]{display:flex;justify-content:center;}
+.st-key-mic iframe{border:0!important;background:transparent!important;display:block;color-scheme:normal;}
+.st-key-mic [data-testid="stCustomComponentV1"]{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;}
 
 /* thread */
 .nl-hide{display:none!important;}
@@ -118,7 +105,6 @@ a[class*="viewerBadge"],div[class*="profileContainer"],div[class*="profilePrevie
   .st-key-stage{background:transparent;}
   .st-key-stage{margin-top:8vh;}
   .nl-stage-inner{min-height:70vh;margin-top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
-  .st-key-mic button[data-testid="stAudioInputActionButton"]{width:176px!important;height:176px!important;min-width:176px!important;}
   [data-testid="stHorizontalBlock"]:has(.nl-stage-inner) [data-testid="stColumn"]:nth-child(2){
     background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:24px;
     min-height:78vh;}
@@ -187,17 +173,16 @@ def render_footer() -> None:
 
 ANSWERED_CSS = """<style>
 @media(max-width:899px){
-  .st-key-stage{position:fixed;left:20px;right:20px;bottom:12px;z-index:999;
+  .st-key-stage{position:fixed;left:20px!important;right:auto!important;bottom:12px;z-index:999;
+    width:calc(100vw - 40px)!important;max-width:calc(100vw - 40px)!important;
     background:var(--card);border:1px solid var(--line);border-radius:999px;
-    padding:6px 8px 6px 18px;box-shadow:var(--shadow);}
+    padding:6px 8px 6px 18px;box-shadow:var(--shadow);height:60px!important;overflow:hidden!important;}
   .st-key-stage [data-testid="stVerticalBlock"]{min-height:0!important;flex-direction:row!important;
     align-items:center!important;justify-content:space-between!important;gap:10px!important;}
   .st-key-stage .nl-stage-inner{display:none!important;}
   .st-key-mic{flex:0 0 auto;margin:0 0 0 auto!important;width:auto!important;}
-  .st-key-mic [data-testid="stAudioInput"]{margin:0!important;width:48px!important;}
-  .st-key-mic button[data-testid="stAudioInputActionButton"]{width:48px!important;height:48px!important;
-    min-width:48px!important;}
-  .st-key-mic button[data-testid="stAudioInputActionButton"] svg{width:20px!important;height:20px!important;}
+  .st-key-mic iframe{width:48px!important;height:48px!important;}
+  .st-key-mic [data-testid="stCustomComponentV1"]{height:48px!important;min-height:48px!important;overflow:hidden!important;}
   .nl-miclabel{display:block!important;}
   [data-testid="stMainBlockContainer"]{padding-bottom:104px!important;}
   .nl-heard{max-height:24vh;}
@@ -238,3 +223,12 @@ def render_meta(org_name: str, sources: int, seconds: float, warnings=()) -> Non
     )
     for w in warnings:
         st.markdown('<p class="nl-meta">' + _html.escape(str(w)) + "</p>", unsafe_allow_html=True)
+
+
+_COMPONENT_DIR = Path(__file__).resolve().parent / "components" / "recorder"
+_recorder = components.declare_component("nl_recorder", path=str(_COMPONENT_DIR))
+
+
+def recorder(size: int = 148, key: str = "rec"):
+    """Our own record button. Returns {audio: base64, mime, id} or {error} or None."""
+    return _recorder(size=size, key=key, default=None)

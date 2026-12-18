@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;}
+  #disc{display:grid;place-items:center;border:0;padding:0;margin:0 auto;cursor:pointer;
+    background:#1B4A3A;color:#fff;border-radius:50%;
+    box-shadow:0 22px 46px -18px rgba(27,74,58,.85), inset 0 0 0 1px rgba(200,174,130,.45);
+    transition:transform .12s ease, background .2s ease;}
+  #disc:active{transform:scale(.97);}
+  #disc svg{display:block;}
+  #disc.rec{background:#8E2F2F;box-shadow:0 22px 46px -18px rgba(142,47,47,.8), inset 0 0 0 1px rgba(200,174,130,.45);}
+  #disc.rec #ico{animation:pulse 1.1s infinite ease-in-out;}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+</style>
+</head>
+<body>
+<button id="disc" aria-label="Bulela">
+  <svg id="ico" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z"/>
+    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/>
+    <path d="M12 18v3"/>
+  </svg>
+</button>
+<script>
+  var size = 148, recording = false, recorder = null, chunks = [], stream = null;
+  function msg(type, data) {
+    var m = {isStreamlitMessage: true, type: type};
+    if (data) for (var k in data) m[k] = data[k];
+    window.parent.postMessage(m, "*");
+  }
+  function height(h) { msg("streamlit:setFrameHeight", {height: h}); }
+  function paint() {
+    var d = document.getElementById("disc");
+    d.style.width = size + "px";
+    d.style.height = size + "px";
+    d.className = recording ? "rec" : "";
+    var ico = document.getElementById("ico");
+    ico.setAttribute("width", Math.round(size * 0.32));
+    ico.setAttribute("height", Math.round(size * 0.32));
+    height(size);
+  }
+  function pickMime() {
+    var opts = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+    for (var i = 0; i < opts.length; i++) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(opts[i])) return opts[i];
+    }
+    return "";
+  }
+  function send(obj) { msg("streamlit:setComponentValue", {value: obj, dataType: "json"}); }
+  document.getElementById("disc").addEventListener("click", async function () {
+    if (recording && recorder) { recorder.stop(); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      var mime = pickMime();
+      recorder = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
+      chunks = [];
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      recorder.onstop = function () {
+        var type = recorder.mimeType || "audio/webm";
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        recording = false; paint();
+        var blob = new Blob(chunks, {type: type});
+        var fr = new FileReader();
+        fr.onload = function () {
+          var b64 = String(fr.result).split(",")[1] || "";
+          send({audio: b64, mime: type, id: String(Date.now())});
+        };
+        fr.readAsDataURL(blob);
+      };
+      recorder.start();
+      recording = true; paint();
+    } catch (err) {
+      send({error: String(err && err.name ? err.name : err)});
+    }
+  });
+  window.addEventListener("message", function (e) {
+    var d = e.data || {};
+    if (d.type === "streamlit:render") {
+      var a = d.args || {};
+      size = parseInt(a.size || 148, 10) || 148;
+      paint();
+    }
+  });
+  msg("streamlit:componentReady", {apiVersion: 1});
+  paint();
+</script>
+</body>
+</html>
