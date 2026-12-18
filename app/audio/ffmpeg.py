@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,12 +84,56 @@ def normalise_for_asr(src: Path, dst: Path) -> Path:
 
 
 def to_whatsapp_voice(wav: Path, dst: Path, bitrate: str = "32k") -> Path:
-    """WhatsApp voice notes: OGG container, Opus, mono. 48 kHz keeps Meta's players happy."""
+    """WhatsApp voice notes: OGG container, Opus, mono. 48 kHz keeps Meta's players happy.
+
+    `-application voip` matters: in Opus's default audio mode the SILK speech layer is only
+    one of the candidates, and at 32 kbps speech comes out noticeably thinner. voip mode
+    commits to SILK, which is the mode Opus itself recommends for 16-40 kbps speech.
+    """
     wav, dst = Path(wav), Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(wav),
-         "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", bitrate, str(dst)],
+         "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", bitrate,
+         "-application", "voip", str(dst)],
+        check=True, capture_output=True,
+    )
+    return dst
+
+
+def concat_wavs(paths: list[Path], dst: Path, gap_s: float = 0.12) -> Path:
+    """Join per-sentence renders into one file, with a short gap between them.
+
+    VITS degrades on long multi-clause input, so a long reply is rendered one sentence at
+    a time and joined here. Every part comes from the same model, so the format matches and
+    the concat demuxer copies the streams instead of re-encoding.
+    """
+    paths = [Path(x) for x in paths]
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if not paths:
+        raise ValueError("concat_wavs needs at least one file")
+    if len(paths) == 1:
+        shutil.copyfile(paths[0], dst)
+        return dst
+    info = probe(paths[0])
+    silence = dst.parent / "_gap.wav"
+    subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", f"anullsrc=r={info.sample_rate}:cl=mono",
+         "-t", str(gap_s), "-c:a", "pcm_s16le", str(silence)],
+        check=True, capture_output=True,
+    )
+    listing = dst.parent / "_concat.txt"
+    lines = []
+    for i, path in enumerate(paths):
+        lines.append(f"file '{path.resolve()}'")
+        if i < len(paths) - 1:
+            lines.append(f"file '{silence.resolve()}'")
+    listing.write_text("\n".join(lines) + "\n")
+    subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(dst)],
         check=True, capture_output=True,
     )
     return dst
