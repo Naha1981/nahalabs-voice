@@ -123,6 +123,12 @@ STAGE_LABEL = {
     "thinking": "Re nahana · Thinking",
     "speaking": "Re bua · Speaking",
 }
+STAGE_LINE = {
+    "loading": "Ke ntse ke hlophisa lentsoe la ka.",
+    "listening": "Kea u mamela.",
+    "thinking": "Ke ntse ke nahana ka karabo.",
+    "speaking": "Ke ntse ke bua.",
+}
 
 
 class _Staged:
@@ -180,11 +186,21 @@ if fresh:
 
     with right:
         slot = st.empty()
+    started = time.time()
     worker = threading.Thread(target=_work, daemon=True)
     worker.start()
     while worker.is_alive():
+        key = stage["s"]
+        waited = int(time.time() - started)
         with slot.container():
-            ui.render_status(STAGE_LABEL.get(stage["s"], STAGE_LABEL["thinking"]))
+            # The number is the real time this turn has been running, not a made-up bar.
+            ui.render_status(f"{STAGE_LABEL.get(key, STAGE_LABEL['thinking'])} · {waited}s")
+            st.markdown(
+                '<p class="nl-meta" style="margin-top:-6px">'
+                + STAGE_LINE.get(key, STAGE_LINE["thinking"])
+                + "</p>",
+                unsafe_allow_html=True,
+            )
         time.sleep(0.4)
     worker.join()
     slot.empty()
