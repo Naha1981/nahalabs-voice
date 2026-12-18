@@ -173,7 +173,7 @@ def render_footer() -> None:
 
 ANSWERED_CSS = """<style>
 @media(max-width:899px){
-  .st-key-stage{position:fixed;left:20px!important;right:auto!important;bottom:12px;z-index:999;
+  .st-key-stage{position:fixed;left:20px!important;right:auto!important;bottom:64px;z-index:999;
     width:calc(100vw - 40px)!important;max-width:calc(100vw - 40px)!important;
     background:var(--card);border:1px solid var(--line);border-radius:999px;
     padding:6px 8px 6px 18px;box-shadow:var(--shadow);height:60px!important;overflow:hidden!important;}
@@ -184,7 +184,7 @@ ANSWERED_CSS = """<style>
   .st-key-mic iframe{width:48px!important;height:48px!important;}
   .st-key-mic [data-testid="stCustomComponentV1"]{height:48px!important;min-height:48px!important;overflow:hidden!important;}
   .nl-miclabel{display:block!important;}
-  [data-testid="stMainBlockContainer"]{padding-bottom:104px!important;}
+  [data-testid="stMainBlockContainer"]{padding-bottom:150px!important;}
   .nl-heard{max-height:24vh;}
 }
 </style>"""
